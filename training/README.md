@@ -55,3 +55,12 @@ GitHub Actions runs these checks when training code changes.
 ## Honest limits
 
 Random weights initially generate meaningless outputs. Training for a few steps only tests the pipeline; it does not produce a useful image/video model. Strong quality needs much more data, compute, architecture iteration, and evaluation than free GitHub Actions provides. Python checkpoints are not yet integrated into the Android APK. Model weights can be stored on internal flash, but active layers and intermediate tensors still require RAM.
+
+
+## Curiosity training rounds (Google Colab)
+
+Open [JellyAI-Curiosity-Colab.ipynb](JellyAI-Curiosity-Colab.ipynb) in Google Colab. The notebook mounts Google Drive, installs the training dependencies, collects a bounded batch of public Wikipedia pages, creates study prompts grounded in those passages, and trains JellySea locally in the Colab runtime.
+
+For a repeat session, the notebook detects `jellysea.pt` in Drive and resumes from those weights. Colab is used only as a temporary training computer: JellyAI does not call a hosted AI API to generate user replies. The current question prompts are generated from source text; there is no separate AI teacher, and this is not yet a true autonomous reasoning loop.
+
+The current model is a small byte-level Transformer trained by next-byte prediction. It is an experimental language-model baseline, not GPT-3 quality. A trained checkpoint is saved to Google Drive. **The Android app does not yet load this checkpoint**; Android inference/runtime integration remains a separate required step. Free Colab sessions can disconnect and are not a permanent background worker.
