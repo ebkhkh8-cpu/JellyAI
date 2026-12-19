@@ -18,8 +18,10 @@ public final class JellyArtGenerator {
     private static final int W = 768, H = 768;
     private JellyArtGenerator() {}
 
-    public static Bitmap generate(String prompt) {
-        String q = prompt == null ? "" : prompt.toLowerCase(Locale.ROOT);
+    public static Bitmap generate(String prompt) { return render(prompt, 0); }
+
+    private static Bitmap render(String prompt, int frame) {
+        String q = prompt == null ? "" : prompt.toLowerCase(Locale.ROOT).replace('ё','е');
         Random random = new Random(q.hashCode());
         Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bitmap);
@@ -31,6 +33,7 @@ public final class JellyArtGenerator {
         boolean cat = has(q, "кот", "кошка", "котен", "cat", "kitten");
         boolean forest = has(q, "лес", "дерев", "forest", "tree", "wood");
         boolean warm = has(q, "закат", "рассвет", "sunset", "sunrise", "тепл");
+        boolean flag = has(q, "флаг", "flag", "знамя", "banner");
 
         int top = night ? Color.rgb(10, 14, 42) : warm ? Color.rgb(255, 151, 105) : Color.rgb(83, 163, 225);
         int bottom = night ? Color.rgb(38, 42, 91) : warm ? Color.rgb(255, 205, 143) : Color.rgb(207, 231, 245);
@@ -63,10 +66,13 @@ public final class JellyArtGenerator {
             }
         }
 
-        if (sea) drawSea(c,p,random,night);
+        if (flag) drawFlag(c,p,q,frame);
+        else if (sea) drawSea(c,p,random,night);
         else if (city) drawCity(c,p,random,night);
         else if (forest) drawForest(c,p,random,night);
-        else drawMountains(c,p,random,night);
+        else if (cat || has(q,"машин","автомобил","car","vehicle","дом","хижин","house","cabin","цвет","роза","flower","rose","ракета","rocket","планет","сатурн","planet","saturn","собак","пёс","пес","dog","puppy")) {
+            p.setColor(night?0xFF101A35:0xFFB7D9E8); c.drawRect(0,500,W,H,p);
+        } else drawMountains(c,p,random,night);
 
         if (cat) drawCat(c,p);
         if (has(q,"машин","автомобил","car","vehicle")) drawCar(c,p,night);
@@ -83,7 +89,7 @@ public final class JellyArtGenerator {
     }
 
     public static Bitmap generateFrame(String prompt,int frame) {
-        Bitmap bitmap=generate(prompt);
+        Bitmap bitmap=render(prompt,frame);
         Canvas canvas=new Canvas(bitmap);
         Paint motion=new Paint(Paint.ANTI_ALIAS_FLAG);
         String q=prompt==null?"":prompt.toLowerCase(Locale.ROOT);
@@ -116,6 +122,42 @@ public final class JellyArtGenerator {
         return bitmap;
     }
 
+    private static void drawFlag(Canvas c, Paint p, String q, int frame) {
+        c.save();
+        p.setColor(0xFF777D83); p.setStrokeWidth(13); c.drawLine(150,145,150,690,p);
+        p.setColor(0xFFFFD36A); c.drawCircle(150,137,12,p);
+        Path cloth=new Path(); cloth.moveTo(158,170); cloth.cubicTo(300,150,520,195,650,175); cloth.lineTo(650,520); cloth.cubicTo(500,545,300,500,158,525); cloth.close();
+        boolean uk=has(q,"британ","великобрит","англи","united kingdom","britain","uk");
+        boolean usa=has(q,"сша","америк","соединенн штат","usa","united states");
+        boolean czech=has(q,"чех","czech"); boolean ua=has(q,"украин","ukraine"); boolean ru=has(q,"росси","russian");
+        p.setColor(Color.WHITE); c.drawPath(cloth,p);
+        if(uk){
+            p.setColor(0xFF17336B); c.drawPath(cloth,p);
+            p.setColor(Color.WHITE); p.setStrokeWidth(58); c.drawLine(175,190,625,500,p); c.drawLine(625,190,175,500,p);
+            p.setColor(0xFFC8102E); p.setStrokeWidth(23); c.drawLine(175,190,625,500,p); c.drawLine(625,190,175,500,p);
+            p.setColor(Color.WHITE); c.drawRect(158,300,650,395,p); c.drawLine(365,165,365,530,p);
+            p.setColor(0xFFC8102E); c.drawRect(158,326,650,370,p); p.setStrokeWidth(48); c.drawLine(365,165,365,530,p);
+        } else if(usa){
+            p.setColor(0xFFB22234); c.drawPath(cloth,p);
+            for(int i=0;i<7;i++){p.setColor(Color.WHITE);float y=180+i*48;c.drawRect(160,y,650,y+24,p);}
+            p.setColor(0xFF3C3B6E); c.drawRect(158,170,380,340,p);
+            p.setColor(Color.WHITE); for(int y=0;y<5;y++)for(int x=0;x<6;x++)c.drawCircle(178+x*32+(y%2)*10,188+y*34,5,p);
+        } else if(czech){
+            p.setColor(Color.WHITE); c.drawRect(158,170,650,350,p); p.setColor(0xFFD7141A); c.drawRect(158,350,650,525,p);
+            p.setColor(0xFF11457E); Path tri=new Path();tri.moveTo(158,170);tri.lineTo(365,347);tri.lineTo(158,525);tri.close();c.drawPath(tri,p);
+        } else if(ua){
+            p.setColor(0xFF0057B7); c.drawRect(158,170,650,348,p); p.setColor(0xFFFFD700); c.drawRect(158,348,650,525,p);
+        } else if(ru){
+            p.setColor(Color.WHITE); c.drawRect(158,170,650,288,p); p.setColor(0xFF0039A6); c.drawRect(158,288,650,406,p); p.setColor(0xFFD52B1E); c.drawRect(158,406,650,525,p);
+        } else {
+            p.setColor(0xFF2463A6); c.drawPath(cloth,p); p.setColor(Color.WHITE); p.setTextSize(34); p.setTextAlign(Paint.Align.CENTER); c.drawText("FLAG",405,365,p);
+        }
+        p.setColor(0x22000000); p.setStrokeWidth(4);
+        for(int i=0;i<8;i++){float x=190+i*58+(float)Math.sin((frame+i)*0.22)*8;c.drawLine(x,180,x-10,515,p);}
+        p.setColor(0x22FFFFFF); p.setStrokeWidth(12);
+        for(int i=0;i<7;i++){float x=205+i*65+(float)Math.sin((frame+i)*0.22)*8;c.drawLine(x,180,x-8,510,p);}
+        c.restore();
+    }
     private static void drawMountains(Canvas c, Paint p, Random r, boolean night) {
         p.setColor(night?0xFF20284C:0xFF7895A8);
         Path a=new Path();a.moveTo(0,520);a.lineTo(180,270);a.lineTo(330,510);a.lineTo(480,290);a.lineTo(768,550);a.lineTo(768,768);a.lineTo(0,768);a.close();c.drawPath(a,p);
