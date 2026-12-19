@@ -488,10 +488,14 @@ public class MainActivity extends Activity {
     private void showSnakeGame(){
         final SnakeGameView game=new SnakeGameView();
         int size=(int)(getResources().getDisplayMetrics().widthPixels*0.82f);
-        new AlertDialog.Builder(this).setTitle("Змейка 🐍").setView(game)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Змейка 🐍").setView(game)
             .setPositiveButton("Закрыть",(d,w)->game.stop())
-            .setNeutralButton("Заново",(d,w)->game.reset()).show()
-            .getWindow().setLayout(size,-2);
+            .setNeutralButton("Заново",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->game.reset());
+            if(dialog.getWindow()!=null)dialog.getWindow().setLayout(size,-2);
+        });
+        dialog.show();
     }
 
     private class SnakeGameView extends View{
