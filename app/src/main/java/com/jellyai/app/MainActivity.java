@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private boolean imageAnalyzing=false;
     private boolean searching=false;
     private boolean imageGenerating=false;
+    private boolean videoGenerating=false;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -98,6 +99,15 @@ public class MainActivity extends Activity {
                 String title=body.isEmpty()?"Изображение":body;
                 c.put("title",title.length()>32?title.substring(0,32)+"…":title);
             }
+            saveChats();render();
+        }catch(Exception ignored){}
+    }
+
+    private void addVideoMessage(String body,String videoPath){
+        try{
+            JSONObject c=findChat(currentId);if(c==null)return;
+            JSONArray a=c.optJSONArray("messages");if(a==null){a=new JSONArray();c.put("messages",a);}
+            JSONObject m=new JSONObject();m.put("role","assistant");m.put("text",body);m.put("video",Uri.fromFile(new File(videoPath)).toString());a.put(m);
             saveChats();render();
         }catch(Exception ignored){}
     }
@@ -226,13 +236,29 @@ public class MainActivity extends Activity {
             LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:surface,20));
             String image=m.optString("image","");
             if(!image.isEmpty()){
-                try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(220),dp(170)));}catch(Exception ignored){}
+                try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(240),dp(210)));}catch(Exception ignored){}
+            }
+            String video=m.optString("video","");
+            if(!video.isEmpty()){
+                try{VideoView vv=new VideoView(this);vv.setVideoURI(Uri.parse(video));vv.setMediaController(new android.widget.MediaController(this));bubble.addView(vv,new LinearLayout.LayoutParams(dp(250),dp(220)));vv.setOnPreparedListener(mp->{mp.setLooping(true);vv.start();});}catch(Exception ignored){}
             }
             String body=m.optString("text","");if(!body.isEmpty()){TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);}
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
-        if(imageAnalyzing||searching||imageGenerating){TextView status=text(imageAnalyzing?"Анализ изображения…":(imageGenerating?"Создаю изображение…":"Ищу информацию…"),13,muted);status.setAlpha(0.72f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));}
+        if(imageAnalyzing||searching||imageGenerating||videoGenerating){
+            if(imageGenerating||videoGenerating){
+                LinearLayout wait=column();wait.setGravity(Gravity.CENTER);wait.setPadding(dp(14),dp(18),dp(14),dp(18));
+                wait.setBackground(shape(light?0xffdedbd5:0xff414449,18));
+                TextView heading=text(videoGenerating?"JellyAI создаёт видео…":"JellyAI создаёт изображение…",15,textColor);heading.setTypeface(null,Typeface.BOLD);
+                TextView hint=text("Нажми на окно, чтобы сыграть в Змейку",12,muted);
+                wait.addView(heading);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-2,-2);hp.topMargin=dp(7);wait.addView(hint,hp);
+                wait.setOnClickListener(v->showSnakeGame());
+                LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(132));wp.setMargins(dp(4),dp(8),dp(4),dp(8));messageList.addView(wait,wp);
+            }else{
+                TextView status=text(imageAnalyzing?"Анализ изображения…":"Ищу информацию…",13,muted);status.setAlpha(0.72f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
+            }
+        }
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
 
@@ -260,8 +286,9 @@ public class MainActivity extends Activity {
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
         if(isVideoPrompt(q)){
             String prompt=extractVideoPrompt(q);
-            addMessage("assistant","Поняла: ты хочешь создать видео на тему «"+(prompt.isEmpty()?"без описания":prompt)+"». Видеогенератор JellyAI пока не подключён, поэтому сам ролик я сейчас создать не могу. Команду распознала правильно.",null);
-            return;
+            if(prompt.isEmpty()){addMessage("assistant","Опиши, что должно происходить в видео.",null);return;}
+            if(!isAllowedImagePrompt(prompt)){addMessage("assistant","Не могу создать такой ролик. Попробуй безопасное описание.",null);return;}
+            startVideoGeneration(prompt);return;
         }
         if(isImagePrompt(q)){
             String prompt=extractImagePrompt(q);
@@ -353,19 +380,22 @@ public class MainActivity extends Activity {
     private boolean isVideoPrompt(String q){
         String x=normalizePrompt(q);
         return x.startsWith("создай видео")||x.startsWith("сделай видео")||x.startsWith("сгенерируй видео")||
-            x.startsWith("создать видео")||x.startsWith("generate video")||x.startsWith("create a video")||
+            x.startsWith("создать видео")||x.startsWith("сделай ролик")||x.startsWith("создай ролик")||
+            x.startsWith("сгенерируй ролик")||x.startsWith("generate video")||x.startsWith("create a video")||
             x.startsWith("make a video")||x.startsWith("animate ");
     }
     private String extractVideoPrompt(String q){
-        return q.replaceFirst("(?iu)^\\s*(создай видео|сделай видео|сгенерируй видео|создать видео|generate video|create a video|make a video|animate)\\s*[:,-]?\\s*","").trim();
+        return q.replaceFirst("(?iu)^\\s*(создай видео|сделай видео|сгенерируй видео|создать видео|сделай ролик|создай ролик|сгенерируй ролик|generate video|create a video|make a video|animate)\\s*[:,-]?\\s*","").trim();
     }
     private boolean isImagePrompt(String q){
         String x=normalizePrompt(q);
-        return x.startsWith("нарисуй ")||x.equals("нарисуй")||x.startsWith("нарисовать ")||x.startsWith("сгенерируй ")||
-            x.startsWith("создай картинку ")||x.startsWith("создай изображение ")||x.startsWith("сделай картинку ")||
-            x.startsWith("сделай изображение ")||x.startsWith("draw ")||x.equals("draw")||x.startsWith("paint ")||
-            x.startsWith("create an image ")||x.startsWith("make an image ")||x.startsWith("generate image ")||
-            x.startsWith("generate a picture ")||x.startsWith("create a picture ")||x.startsWith("draw me ");
+        return x.startsWith("нарисуй ")||x.equals("нарисуй")||x.startsWith("нарисовать ")||
+            x.startsWith("сгенерируй фото ")||x.startsWith("сгенерируй картинку ")||x.startsWith("сгенерируй изображение ")||
+            x.startsWith("создай фото ")||x.startsWith("создай картинку ")||x.startsWith("создай изображение ")||
+            x.startsWith("сделай фото ")||x.startsWith("сделай картинку ")||x.startsWith("сделай изображение ")||
+            x.startsWith("draw ")||x.equals("draw")||x.startsWith("paint ")||x.startsWith("create an image ")||
+            x.startsWith("make an image ")||x.startsWith("generate image ")||x.startsWith("generate a picture ")||
+            x.startsWith("create a picture ")||x.startsWith("draw me ");
     }
     private String normalizePrompt(String value){
         return value==null?"":value.toLowerCase(Locale.ROOT).replace('ё','е')
@@ -380,7 +410,7 @@ public class MainActivity extends Activity {
         return true;
     }
     private String extractImagePrompt(String q){
-        return q.replaceFirst("(?iu)^\\s*(нарисуй|нарисовать|сгенерируй изображение|сгенерируй картинку|сгенерируй|создай картинку|создай изображение|сделай картинку|сделай изображение|generate image|generate a picture|create an image|create a picture|make an image|draw me|draw|paint)\\s*[:,-]?\\s*","").trim();
+        return q.replaceFirst("(?iu)^\\s*(нарисуй|нарисовать|сгенерируй фото|сгенерируй изображение|сгенерируй картинку|создай фото|сгенерируй|создай картинку|создай изображение|сделай фото|сделай картинку|сделай изображение|generate image|generate a picture|create an image|create a picture|make an image|draw me|draw|paint)\\s*[:,-]?\\s*","").trim();
     }
     private String translatePromptToEnglish(String prompt){
         HttpURLConnection c=null;
@@ -433,6 +463,81 @@ public class MainActivity extends Activity {
                 }
             });
         }).start();
+    }
+
+    private void startVideoGeneration(String prompt){
+        videoGenerating=true;renderMessages();
+        new Thread(()->{
+            File output=null;
+            try{
+                File dir=new File(getFilesDir(),"generated_videos");
+                if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cannot create video folder");
+                output=new File(dir,"jelly_video_"+System.currentTimeMillis()+".mp4");
+                JellyVideoGenerator.generate(output,prompt);
+            }catch(Exception e){if(output!=null)output.delete();output=null;}
+            final File result=output;
+            runOnUiThread(()->{
+                videoGenerating=false;
+                if(result!=null&&result.exists()&&result.length()>2048){
+                    addVideoMessage("Готово! JellyAI создала локальную анимацию по твоему описанию.",result.getAbsolutePath());
+                }else addMessage("assistant","Не удалось собрать MP4 на этом устройстве. Возможно, аппаратный видеокодек не поддерживает нужный формат.",null);
+            });
+        }).start();
+    }
+
+    private void showSnakeGame(){
+        final SnakeGameView game=new SnakeGameView();
+        int size=(int)(getResources().getDisplayMetrics().widthPixels*0.82f);
+        new AlertDialog.Builder(this).setTitle("Змейка 🐍").setView(game)
+            .setPositiveButton("Закрыть",(d,w)->game.stop())
+            .setNeutralButton("Заново",(d,w)->game.reset()).show()
+            .getWindow().setLayout(size,-2);
+    }
+
+    private class SnakeGameView extends View{
+        private final android.graphics.Paint paint=new android.graphics.Paint(3);
+        private final ArrayList<android.graphics.Point> snake=new ArrayList<>();
+        private android.graphics.Point food=new android.graphics.Point(12,10);
+        private int dx=1,dy=0,score=0,cell=0,cols=20,rows=20;
+        private long last=0;private boolean over=false;
+        private float downX,downY;
+        SnakeGameView(){super(MainActivity.this);setBackgroundColor(0xff20252b);reset();}
+        void reset(){snake.clear();snake.add(new android.graphics.Point(8,10));snake.add(new android.graphics.Point(7,10));snake.add(new android.graphics.Point(6,10));dx=1;dy=0;score=0;over=false;spawnFood();invalidate();}
+        void stop(){removeCallbacks(tick);}
+        private final Runnable tick=()->{step();invalidate();};
+        private void spawnFood(){food=new android.graphics.Point(2+(int)(Math.random()*16),2+(int)(Math.random()*16));}
+        private void step(){
+            if(over)return;
+            android.graphics.Point head=snake.get(0);int nx=head.x+dx,ny=head.y+dy;
+            if(nx<0||ny<0||nx>=cols||ny>=rows){over=true;return;}
+            for(int i=0;i<snake.size()-1;i++)if(snake.get(i).x==nx&&snake.get(i).y==ny){over=true;return;}
+            snake.add(0,new android.graphics.Point(nx,ny));
+            if(nx==food.x&&ny==food.y){score++;spawnFood();}else snake.remove(snake.size()-1);
+        }
+        @Override protected void onDraw(android.graphics.Canvas c){
+            super.onDraw(c);cell=Math.max(1,Math.min(getWidth()/cols,getHeight()/rows));float ox=(getWidth()-cell*cols)/2f,oy=(getHeight()-cell*rows)/2f;
+            paint.setColor(0xff29323b);c.drawRect(0,0,getWidth(),getHeight(),paint);
+            paint.setColor(0xff35414b);paint.setStrokeWidth(1);
+            for(int x=0;x<=cols;x++)c.drawLine(ox+x*cell,oy,ox+x*cell,oy+rows*cell,paint);
+            for(int y=0;y<=rows;y++)c.drawLine(ox,oy+y*cell,ox+cols*cell,oy+y*cell,paint);
+            paint.setColor(0xffff6b6b);c.drawCircle(ox+(food.x+.5f)*cell,oy+(food.y+.5f)*cell,cell*.36f,paint);
+            paint.setColor(0xff8bd49c);
+            for(int i=0;i<snake.size();i++){android.graphics.Point p=snake.get(i);c.drawRoundRect(ox+p.x*cell+2,oy+p.y*cell+2,ox+(p.x+1)*cell-2,oy+(p.y+1)*cell-2,cell*.22f,cell*.22f,paint);}
+            paint.setColor(-1);paint.setTextSize(34);paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            c.drawText(over?"Игра окончена · "+score:"Счёт: "+score,getWidth()/2f,oy+rows*cell+42,paint);
+            if(!over){long now=System.currentTimeMillis();if(now-last>=145){last=now;step();}postInvalidateDelayed(45);}
+            else c.drawText("Коснись, чтобы начать заново",getWidth()/2f,oy+rows*cell+78,paint);
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e){
+            if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}
+            if(e.getAction()==android.view.MotionEvent.ACTION_UP){
+                float ax=e.getX()-downX,ay=e.getY()-downY;
+                if(over){reset();return true;}
+                if(Math.abs(ax)>Math.abs(ay)){if(ax>0&&dx!=-1){dx=1;dy=0;}else if(ax<0&&dx!=1){dx=-1;dy=0;}}
+                else{if(ay>0&&dy!=-1){dx=0;dy=1;}else if(ay<0&&dy!=1){dx=0;dy=-1;}}
+                return true;
+            }return true;
+        }
     }
 
     private void moderateGeneratedImage(File file){
