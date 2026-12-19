@@ -33,6 +33,8 @@ import com.google.mlkit.vision.label.ImageLabeling;
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;
 import org.json.*;
 import java.util.*;
+import java.io.*;
+import java.net.*;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
@@ -54,6 +56,7 @@ public class MainActivity extends Activity {
     private boolean ttsReady=false;
     private boolean imageAnalyzing=false;
     private boolean searching=false;
+    private boolean imageGenerating=false;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -229,7 +232,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
-        if(imageAnalyzing||searching){TextView status=text(imageAnalyzing?"Анализ изображения…":"Ищу информацию…",13,muted);status.setAlpha(0.72f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));}
+        if(imageAnalyzing||searching||imageGenerating){TextView status=text(imageAnalyzing?"Анализ изображения…":(imageGenerating?"Создаю изображение…":"Ищу информацию…"),13,muted);status.setAlpha(0.72f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));}
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
 
@@ -255,6 +258,7 @@ public class MainActivity extends Activity {
         pendingImage=null;addMessage("user",q,image);
         String answer;
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
+        if(isImagePrompt(q)){startImageGeneration(extractImagePrompt(q),false);return;}
         JellySeaModel model=new JellySeaModel(this);
         answer=model.reply(q);
         if(answer==null){
@@ -292,6 +296,7 @@ public class MainActivity extends Activity {
         addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
         addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
         addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
+        addMenuRow(actions,"image","Создать изображение · бета","Нарисовать картинку по описанию",()->{((AlertDialog)panel.getTag()).dismiss();showImageGenerator();});
         panel.addView(actions);
         TextView section=text("ВАШИ ЧАТЫ",11,muted);section.setTypeface(null,Typeface.BOLD);
         LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(22);sl.bottomMargin=dp(8);panel.addView(section,sl);
@@ -315,6 +320,73 @@ public class MainActivity extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
         panel.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
         Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.86),-1);w.setGravity(Gravity.LEFT);}
+    }
+
+    private void showImageGenerator(){
+        palette();
+        LinearLayout box=column();box.setPadding(dp(18),dp(10),dp(18),dp(4));
+        TextView hint=text("Опиши, что должно быть на картинке. Генерация работает через внешний сервис и требует интернет.",13,muted);
+        box.addView(hint);
+        EditText prompt=new EditText(this);prompt.setTextColor(textColor);prompt.setHintTextColor(muted);
+        prompt.setHint("Например: уютный домик у моря на закате…");prompt.setMinLines(2);prompt.setMaxLines(5);
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,-2);pp.topMargin=dp(12);box.addView(prompt,pp);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Генерация изображений · бета").setView(box)
+            .setNegativeButton("Отмена",null).setPositiveButton("Создать",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            String value=prompt.getText().toString().trim();
+            if(value.isEmpty()){prompt.setError("Напиши описание картинки");return;}
+            dialog.dismiss();startImageGeneration(value,true);
+        }));
+        dialog.show();
+    }
+
+    private boolean isImagePrompt(String q){
+        String x=q.toLowerCase(Locale.ROOT);
+        return x.startsWith("нарисуй")||x.startsWith("сгенерируй изображение")||x.startsWith("создай картинку")||
+            x.startsWith("сделай картинку")||x.startsWith("создай изображение")||x.startsWith("сгенерируй картинку")||
+            x.startsWith("generate image");
+    }
+    private String extractImagePrompt(String q){
+        return q.replaceFirst("(?iu)^\\s*(нарисуй|сгенерируй изображение|сгенерируй картинку|создай картинку|создай изображение|сделай картинку|generate image)\\s*[:,-]?\\s*","").trim();
+    }
+    private void startImageGeneration(String prompt,boolean addUser){
+        String clean=prompt==null?"":prompt.trim();
+        if(clean.isEmpty()){Toast.makeText(this,"Добавь описание изображения",Toast.LENGTH_SHORT).show();return;}
+        if(clean.length()>500)clean=clean.substring(0,500);
+        final String finalPrompt=clean;
+        if(addUser)addMessage("user","Создай изображение: "+finalPrompt,null);
+        imageGenerating=true;renderMessages();
+        new Thread(()->{
+            String path=null;
+            try{
+                String encoded=URLEncoder.encode(finalPrompt,"UTF-8").replace("+","%20");
+                URL url=new URL("https://image.pollinations.ai/prompt/"+encoded+"?width=768&height=768&nologo=true&safe=true");
+                HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+                connection.setConnectTimeout(15000);connection.setReadTimeout(120000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 Android app");
+                int code=connection.getResponseCode();
+                if(code==200){
+                    File dir=new File(getFilesDir(),"generated_images");if(!dir.exists())dir.mkdirs();
+                    File out=new File(dir,"ocean_"+System.currentTimeMillis()+".jpg");
+                    try(InputStream in=new BufferedInputStream(connection.getInputStream());FileOutputStream stream=new FileOutputStream(out)){
+                        byte[] buffer=new byte[8192];int count;long total=0;
+                        while((count=in.read(buffer))!=-1){total+=count;if(total>8L*1024L*1024L)throw new IOException("Image too large");stream.write(buffer,0,count);}
+                    }
+                    path=out.getAbsolutePath();
+                }
+                connection.disconnect();
+            }catch(Exception ignored){}
+            final String resultPath=path;
+            runOnUiThread(()->{
+                imageGenerating=false;
+                if(resultPath!=null){
+                    addMessage("assistant","Готово! Вот что получилось по твоему описанию.",Uri.fromFile(new File(resultPath)).toString());
+                }else{
+                    addMessage("assistant","Не получилось создать картинку. Сервис мог быть занят или ограничить частоту запросов. Попробуй немного позже.",null);
+                }
+            });
+        }).start();
     }
 
     private void addMenuRow(LinearLayout parent,String glyph,String title,String subtitle,Runnable action){
