@@ -69,6 +69,13 @@ public final class JellyArtGenerator {
         else drawMountains(c,p,random,night);
 
         if (cat) drawCat(c,p);
+        if (has(q,"машин","автомобил","car","vehicle")) drawCar(c,p,night);
+        if (has(q,"дом","хижин","house","cabin")) drawHouse(c,p,night);
+        if (has(q,"цвет","роза","flower","rose")) drawFlower(c,p,random);
+        if (has(q,"ракета","rocket","космический корабль")) drawRocket(c,p);
+        if (has(q,"планет","сатурн","planet","saturn")) drawPlanet(c,p);
+        if (has(q,"собак","пёс","пес","dog","puppy")) drawDog(c,p);
+        drawPixelTexture(c,p,random,night);
         // subtle foreground frame and grain-like speckles
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(0x33FFFFFF);
         c.drawRoundRect(12,12,W-12,H-12,22,22,p); p.setStyle(Paint.Style.FILL);
@@ -153,6 +160,74 @@ public final class JellyArtGenerator {
             p.setColor(night?0xFF17483E:0xFF286B48);c.drawCircle(x,y,size,p);
             p.setColor(night?0xFF1F5A47:0xFF3E8955);c.drawCircle(x-20,y-15,size*.55f,p);
         }
+    }
+
+    private static void drawCar(Canvas c,Paint p,boolean night){
+        p.setColor(0x55000000);c.drawOval(175,625,625,710,p);
+        p.setColor(night?0xFF9B2736:0xFFB52F3D);
+        Path body=new Path();body.moveTo(175,610);body.quadTo(190,555,270,545);body.lineTo(330,485);body.quadTo(370,465,430,490);body.lineTo(500,550);body.quadTo(585,560,610,610);body.lineTo(600,650);body.lineTo(195,650);body.close();c.drawPath(body,p);
+        p.setColor(0xFF9CC5D8);Path glass=new Path();glass.moveTo(292,542);glass.lineTo(345,495);glass.quadTo(380,485,415,500);glass.lineTo(460,545);glass.close();c.drawPath(glass,p);
+        p.setColor(0xFF20232A);c.drawCircle(270,645,43,p);c.drawCircle(520,645,43,p);
+        p.setColor(0xFFB7B9BC);c.drawCircle(270,645,19,p);c.drawCircle(520,645,19,p);
+        p.setColor(0xFFFFE6A0);c.drawRoundRect(570,590,610,610,8,8,p);
+    }
+
+    private static void drawHouse(Canvas c,Paint p,boolean night){
+        p.setColor(0xFFB9A18A);c.drawRect(210,390,565,690,p);
+        p.setColor(0xFF704B43);Path roof=new Path();roof.moveTo(170,410);roof.lineTo(385,245);roof.lineTo(610,410);roof.close();c.drawPath(roof,p);
+        p.setColor(night?0xFFFFD98A:0xFF9BC8DA);c.drawRect(255,455,350,555,p);c.drawRect(425,455,520,555,p);
+        p.setColor(0xFF5C382D);c.drawRect(350,550,430,690,p);
+        p.setColor(0xFF3D312C);c.drawCircle(412,620,5,p);
+        p.setColor(0xFF496B4B);c.drawOval(100,650,650,830,p);
+    }
+
+    private static void drawFlower(Canvas c,Paint p,Random r){
+        float x=385,y=440;
+        p.setColor(0xFF34764B);p.setStrokeWidth(13);c.drawLine(x,y+30,x+10,740,p);
+        p.setColor(0xFF438B50);c.drawOval(x-95,570,x+5,625,p);c.drawOval(x+5,635,x+100,690,p);
+        int[] petals={0xFFE95F85,0xFFF18CA6,0xFFD94C73,0xFFFFB0B9};
+        for(int i=0;i<12;i++){double a=i*Math.PI/6;p.setColor(petals[i%petals.length]);float px=x+(float)Math.cos(a)*57,py=y+(float)Math.sin(a)*57;c.drawCircle(px,py,36,p);}
+        p.setColor(0xFFFFD45B);c.drawCircle(x,y,38,p);
+        p.setColor(0x55332211);for(int i=0;i<120;i++)c.drawCircle(x+r.nextInt(55)-27,y+r.nextInt(55)-27,1.3f,p);
+    }
+
+    private static void drawRocket(Canvas c,Paint p){
+        p.setColor(0xFFE8E8E8);c.save();c.rotate(-24,385,390);
+        c.drawRoundRect(325,230,445,555,58,58,p);
+        p.setColor(0xFFB53D42);Path nose=new Path();nose.moveTo(325,270);nose.quadTo(385,110,445,270);nose.close();c.drawPath(nose,p);
+        p.setColor(0xFF527D9A);c.drawCircle(385,360,37,p);
+        p.setColor(0xFFB53D42);Path fin=new Path();fin.moveTo(330,470);fin.lineTo(245,570);fin.lineTo(330,545);fin.close();c.drawPath(fin,p);
+        Path fin2=new Path();fin2.moveTo(440,470);fin2.lineTo(525,570);fin2.lineTo(440,545);fin2.close();c.drawPath(fin2,p);
+        p.setColor(0xFFFFA33B);Path flame=new Path();flame.moveTo(345,545);flame.quadTo(385,700,425,545);flame.close();c.drawPath(flame,p);c.restore();
+    }
+
+    private static void drawPlanet(Canvas c,Paint p){
+        p.setColor(0xFF9C79C8);c.drawCircle(385,380,155,p);
+        p.setColor(0x5599D8F2);c.drawOval(165,330,605,435,p);
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(24);p.setColor(0xFFD5B77D);c.drawOval(155,320,615,450,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0x4470A5D0);c.drawCircle(330,320,58,p);c.drawCircle(440,430,43,p);
+    }
+
+    private static void drawDog(Canvas c,Paint p,Random r){
+        p.setColor(0xFF9A6A45);c.drawOval(250,420,520,675,p);
+        p.setColor(0xFF765039);c.drawOval(220,390,300,560,p);c.drawOval(470,390,550,560,p);
+        p.setColor(0xFFB98257);c.drawCircle(385,430,135,p);
+        p.setColor(0xFF2A2523);c.drawCircle(340,420,13,p);c.drawCircle(430,420,13,p);
+        p.setColor(0xFF332522);c.drawOval(365,470,405,500,p);
+        p.setColor(0xFF604338);c.drawArc(350,475,420,545,15,150,false,p);
+        p.setColor(0xFFB98257);for(int i=0;i<50;i++)c.drawCircle(280+r.nextInt(210),360+r.nextInt(210),1.2f,p);
+    }
+
+    private static void drawPixelTexture(Canvas c,Paint p,Random r,boolean night){
+        // Fine raster grain and tiny highlights make flat regions less synthetic.
+        for(int i=0;i<2600;i++){
+            int x=r.nextInt(W),y=r.nextInt(H);
+            int alpha=night?8+r.nextInt(18):5+r.nextInt(16);
+            p.setColor((alpha<<24)|(r.nextBoolean()?0xFFFFFF:0x000000));
+            c.drawPoint(x,y,p);
+        }
+        p.setColor(0x18FFFFFF);p.setStrokeWidth(1);
+        for(int i=0;i<90;i++){int x=r.nextInt(W),y=r.nextInt(H);c.drawLine(x,y,x+8+r.nextInt(28),y,p);}
     }
 
     private static void drawCat(Canvas c, Paint p) {
