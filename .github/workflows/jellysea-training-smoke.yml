@@ -23,6 +23,8 @@ jobs:
           cache-dependency-path: training/requirements.txt
       - name: Install training dependencies
         run: python -m pip install -r training/requirements.txt
+      - name: Syntax-check curiosity training runner
+        run: python -m py_compile training/curiosity_train.py
       - name: Test patch painter and space-time model
         run: cd training && python -m unittest -v test_painter.py
       - name: Test original diffusion prototypes
