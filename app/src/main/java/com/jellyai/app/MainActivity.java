@@ -436,53 +436,22 @@ public class MainActivity extends Activity {
         String clean=prompt==null?"":prompt.trim();
         if(clean.isEmpty()){Toast.makeText(this,"Добавь описание изображения",Toast.LENGTH_SHORT).show();return;}
         if(clean.length()>500)clean=clean.substring(0,500);
-        final String finalPrompt=clean;
-        if(addUser)addMessage("user","Создай изображение: "+finalPrompt,null);
-        imageGenerating=true;renderMessages();
-        new Thread(()->{
-            File out=null;
-            try{
-                // JellyAI draws the image locally with its own procedural graphics engine.
-                android.graphics.Bitmap bitmap=JellyArtGenerator.generate(finalPrompt);
-                File dir=new File(getFilesDir(),"generated_images");
-                if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cannot create image folder");
-                out=new File(dir,"jelly_art_"+System.currentTimeMillis()+".png");
-                try(FileOutputStream stream=new FileOutputStream(out)){
-                    if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))
-                        throw new IOException("PNG encoding failed");
-                    stream.flush();
-                }finally{bitmap.recycle();}
-            }catch(Exception ignored){}
-            final File resultFile=out;
-            runOnUiThread(()->{
-                if(resultFile!=null&&resultFile.exists()&&resultFile.length()>0){
-                    moderateGeneratedImage(resultFile);
-                }else{
-                    imageGenerating=false;
-                    addMessage("assistant","Не получилось нарисовать изображение. Попробуй другое описание.",null);
-                }
-            });
-        }).start();
+        if(addUser)addMessage("user","Создай изображение: "+clean,null);
+        // Never substitute procedural shapes for neural generation. The original
+        // JellySea checkpoints are not yet trained or integrated into Android.
+        addMessage("assistant",
+            "Настоящая нейросеть JellySea для изображений пока не готова: её веса ещё не обучены и не подключены к приложению. Я не буду выдавать рисунок из кругов и шаблонов за результат ИИ. Запрос сохранён в чате.",
+            null);
     }
 
     private void startVideoGeneration(String prompt){
-        videoGenerating=true;renderMessages();
-        new Thread(()->{
-            File output=null;
-            try{
-                File dir=new File(getFilesDir(),"generated_videos");
-                if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cannot create video folder");
-                output=new File(dir,"jelly_video_"+System.currentTimeMillis()+".mp4");
-                JellyVideoGenerator.generate(output,prompt);
-            }catch(Exception e){if(output!=null)output.delete();output=null;}
-            final File result=output;
-            runOnUiThread(()->{
-                videoGenerating=false;
-                if(result!=null&&result.exists()&&result.length()>2048){
-                    addVideoMessage("Готово! JellyAI создала локальную анимацию по твоему описанию.",result.getAbsolutePath());
-                }else addMessage("assistant","Не удалось собрать MP4 на этом устройстве. Возможно, аппаратный видеокодек не поддерживает нужный формат.",null);
-            });
-        }).start();
+        String clean=prompt==null?"":prompt.trim();
+        if(clean.isEmpty()){Toast.makeText(this,"Добавь описание видео",Toast.LENGTH_SHORT).show();return;}
+        addMessage("user","Создай видео: "+clean,null);
+        // Do not turn a static procedural scene into a fake AI video.
+        addMessage("assistant",
+            "Настоящая видеомодель JellySea пока не обучена и не подключена к Android. Вместо фальшивой анимации из частиц приложение честно сообщает, что генерация ещё не готова.",
+            null);
     }
 
     private void showSnakeGame(){
