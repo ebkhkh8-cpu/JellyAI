@@ -103,10 +103,14 @@ public class JellySeaModel {
     }
 
     private Double calculateFromText(String q){
-        String expression=q.replace("сколько будет","").replace("посчитай","")
-            .replace("вычисли","").replace("равно","").trim();
-        if(!expression.matches("[0-9+\\-*/()., %]+"))return null;
+        String expression=q.toLowerCase(Locale.ROOT).replace("ё","е")
+            .replace("сколько будет","").replace("посчитай","").replace("вычисли","")
+            .replace("чему равно","").replace("равно","").trim();
+        if(expression.contains("="))expression=expression.substring(0,expression.indexOf("=")).trim();
+        expression=expression.replace("корень из","sqrt(").replace("√","sqrt(");
+        if(expression.startsWith("sqrt(")&&!expression.endsWith(")"))expression+=")";
         expression=expression.replace(',','.');
+        if(!expression.matches("[0-9+\\-*/^()., %a-z]+"))return null;
         try{
             Parser parser=new Parser(expression);
             double value=parser.parse();
@@ -132,18 +136,23 @@ public class JellySeaModel {
         boolean eat(int c){while(ch==' ')next();if(ch==c){next();return true;}return false;}
         double parse(){double x=expression();while(ch==' ')next();if(ch!=-1)throw new IllegalArgumentException();return x;}
         double expression(){double x=term();for(;;){if(eat('+'))x+=term();else if(eat('-'))x-=term();else return x;}}
-        double term(){double x=factor();for(;;){if(eat('*'))x*=factor();else if(eat('/')){double d=factor();if(d==0)throw new ArithmeticException();x/=d;}else if(eat('%'))x%=factor();else return x;}}
+        double term(){double x=power();for(;;){if(eat('*'))x*=power();else if(eat('/')){double d=power();if(d==0)throw new ArithmeticException();x/=d;}else if(eat('%'))x%=power();else return x;}}
+        double power(){double x=factor();if(eat('^'))x=Math.pow(x,power());return x;}
         double factor(){
             while(ch==' ')next();
             if(eat('+'))return factor();
             if(eat('-'))return -factor();
-            double x;
+            if(s.startsWith("sqrt",pos)){
+                pos+=4;next();
+                if(!eat('('))throw new IllegalArgumentException();
+                double v=expression();if(!eat(')')||v<0)throw new IllegalArgumentException();
+                return Math.sqrt(v);
+            }
             int start=pos;
-            if(eat('(')){x=expression();if(!eat(')'))throw new IllegalArgumentException();return x;}
+            if(eat('(')){double v=expression();if(!eat(')'))throw new IllegalArgumentException();return v;}
             while((ch>='0'&&ch<='9')||ch=='.')next();
             if(start==pos)throw new IllegalArgumentException();
-            x=Double.parseDouble(s.substring(start,pos));
-            return x;
+            return Double.parseDouble(s.substring(start,pos));
         }
     }
 }
