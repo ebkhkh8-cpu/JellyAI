@@ -24,7 +24,7 @@ public class JellySeaModel {
         if(has(q,"как дела","как ты","как поживаешь"))
             return "Работаю стабильно 🙂 Я могу отвечать на простые вопросы, считать примеры и искать сведения в загруженной базе. Что обсудим?";
         if(has(q,"кто ты","твоё имя","твое имя","что ты такое"))
-            return "Я Jelly Sea — экспериментальный помощник внутри JellyAI. Работаю локально: использую правила, вычисления и сохранённые справочные статьи. Я пока не большая нейросеть вроде Claude.";
+            return "Я JellyAI Ocean (1) — экспериментальный помощник. Работаю локально: использую правила, вычисления и сохранённые справочные статьи. Я пока не большая нейросеть вроде Claude.";
         if(has(q,"что умеешь","твои возможности","помощь","help"))
             return "Сейчас я умею:\n• поддерживать простой диалог;\n• решать обычные арифметические примеры;\n• отвечать на базовые вопросы;\n• искать темы в локальных статьях;\n• работать с уже загруженными материалами без интернета.\n\nРаспознавание основных объектов на фотографиях доступно. Полноценная языковая модель и понимание сложного контекста пока не подключены.";
         if(has(q,"спасибо","благодарю"))return "Пожалуйста! Рад помочь 💙";
@@ -105,11 +105,11 @@ public class JellySeaModel {
     private Double calculateFromText(String q){
         String expression=q.toLowerCase(Locale.ROOT).replace("ё","е")
             .replace("сколько будет","").replace("посчитай","").replace("вычисли","")
-            .replace("чему равно","").replace("равно","").trim();
+            .replace("чему равно","").replace("равно","").replace("корень квадратный из","корень из").trim();
         if(expression.contains("="))expression=expression.substring(0,expression.indexOf("=")).trim();
         expression=expression.replace("корень из","sqrt(").replace("√","sqrt(");
         if(expression.startsWith("sqrt(")&&!expression.endsWith(")"))expression+=")";
-        expression=expression.replace(',','.');
+        expression=expression.replace('×','*').replace('·','*').replace('÷','/').replace(',','.');
         if(!expression.matches("[0-9+\\-*/^()., %a-z]+"))return null;
         try{
             Parser parser=new Parser(expression);
