@@ -14,14 +14,29 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
+import android.speech.SpeechRecognizer;
+import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.speech.tts.TextToSpeech;
+import android.content.pm.PackageManager;
+import android.Manifest;
+import android.os.Build;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.work.*;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.label.ImageLabel;
+import com.google.mlkit.vision.label.ImageLabeler;
+import com.google.mlkit.vision.label.ImageLabeling;
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;
 import org.json.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final String STORE="jelly_chats";
-    private static final int PICK_IMAGE=401;
+    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404;
     private JSONArray chats;
     private String currentId;
     private boolean light=false;
@@ -32,13 +47,12 @@ public class MainActivity extends Activity {
     private EditText composer;
     private LinearLayout composerBox;
     private TextView attachmentName;
-    private Uri pendingImage;
+    private Uri pendingImage;\n    private SpeechRecognizer speechRecognizer;\n    private TextToSpeech tts;\n    private boolean ttsReady=false;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        loadChats();
-        scheduleSync();
+        loadChats();\n        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru","RU"));ttsReady=true;}});\n        WindowCompat.setDecorFitsSystemWindows(getWindow(),false);\n        scheduleSync();
         render();
     }
 
@@ -106,18 +120,13 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(bg);
-        LinearLayout page=column();page.setPadding(dp(16),dp(8),dp(16),dp(12));
+        LinearLayout page=column();page.setPadding(dp(16),dp(24),dp(16),dp(18));\n        ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());androidx.core.graphics.Insets ime=insets.getInsets(WindowInsetsCompat.Type.ime());page.setPadding(dp(16),bars.top+dp(10),dp(16),Math.max(bars.bottom,ime.bottom)+dp(12));return insets;});
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView menu=text("☰",25,textColor);menu.setGravity(Gravity.CENTER);menu.setBackground(shape(surface,24));
         menu.setOnClickListener(v->showChats());
         header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
-        LinearLayout brandBox=column();brandBox.setGravity(Gravity.CENTER_VERTICAL);brandBox.setPadding(dp(14),0,0,0);
-        TextView brand=text("JellyAI",19,textColor);brand.setTypeface(null,Typeface.BOLD);
-        TextView brandSub=text("Ваш личный помощник",11,muted);
-        brandBox.addView(brand);brandBox.addView(brandSub);
-        header.addView(brandBox,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView fresh=text("+",29,textColor);fresh.setGravity(Gravity.CENTER);fresh.setBackground(shape(surface,24));fresh.setOnClickListener(v->createChat(true));
-        header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        View headerSpacer=new View(this);header.addView(headerSpacer,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView fresh=text("+",29,textColor);fresh.setGravity(Gravity.CENTER);fresh.setBackground(shape(surface,24));fresh.setOnClickListener(v->createChat(true));\n        header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView theme=text(light?"☾":"☼",21,textColor);theme.setGravity(Gravity.CENTER);theme.setOnClickListener(v->{light=!light;render();});
         header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
         page.addView(header,new LinearLayout.LayoutParams(-1,dp(50)));
@@ -171,8 +180,7 @@ public class MainActivity extends Activity {
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
         row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        TextView send=text("↑",24,Color.WHITE);send.setGravity(Gravity.CENTER);send.setTypeface(null,Typeface.BOLD);send.setBackground(shape(accent,24));send.setOnClickListener(v->sendMessage());
-        row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        TextView mic=text("🎙",18,textColor);mic.setGravity(Gravity.CENTER);mic.setOnClickListener(v->startVoiceInput());\n        row.addView(mic,new LinearLayout.LayoutParams(dp(38),dp(42)));\n        TextView send=text("↑",24,Color.WHITE);send.setGravity(Gravity.CENTER);send.setTypeface(null,Typeface.BOLD);send.setBackground(shape(accent,24));send.setOnClickListener(v->sendMessage());\n        row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
         outer.addView(row);
         return outer;
     }
@@ -202,7 +210,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+        if(requestCode==EXPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){writeBackup(data.getData());return;}\n        if(requestCode==IMPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}\n        if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             pendingImage=data.getData();
             try{getContentResolver().takePersistableUriPermission(pendingImage,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
             render();
@@ -215,22 +223,20 @@ public class MainActivity extends Activity {
         if(q.isEmpty()&&image==null)return;
         pendingImage=null;addMessage("user",q,image);
         String answer;
-        if(image!=null)answer="Изображение прикреплено к сообщению. Пока Jelly Sea (1) не умеет распознавать содержимое картинок — для этого нужна отдельная модель компьютерного зрения.";
-        else answer=new JellySeaModel(this).reply(q);
-        addMessage("assistant",answer,null);
+        if(image!=null){analyzeImage(Uri.parse(image));return;}\n        answer=new JellySeaModel(this).reply(q);\n        addMessage("assistant",answer,null);speak(answer);
     }
 
     private void showChats(){
         palette();
         LinearLayout panel=column();panel.setPadding(dp(18),dp(16),dp(18),dp(12));panel.setBackgroundColor(bg);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading=text("История чатов",22,textColor);heading.setTypeface(null,Typeface.BOLD);
+        TextView heading=text("JellyAI Ocean (1)",21,textColor);heading.setTypeface(null,Typeface.BOLD);
         top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("✕",22,muted);close.setOnClickListener(v->{});
         top.addView(close);panel.addView(top);
         Button create=new Button(this);create.setText("+  Новый чат");create.setAllCaps(false);create.setTextColor(textColor);create.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));
         create.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();createChat(true);});
-        panel.addView(create,new LinearLayout.LayoutParams(-1,dp(52)));
+        panel.addView(create,new LinearLayout.LayoutParams(-1,dp(52)));\n        Button backup=new Button(this);backup.setText("Сохранить память в файл");backup.setAllCaps(false);backup.setTextColor(textColor);backup.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));backup.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();exportMemory();});panel.addView(backup,new LinearLayout.LayoutParams(-1,dp(48)));\n        Button restore=new Button(this);restore.setText("Восстановить память из файла");restore.setAllCaps(false);restore.setTextColor(textColor);restore.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));restore.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();importMemory();});panel.addView(restore,new LinearLayout.LayoutParams(-1,dp(48)));
         ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,dp(8),0,0);
         for(int i=chats.length()-1;i>=0;i--){
             JSONObject c=chats.optJSONObject(i);if(c==null)continue;
@@ -248,7 +254,7 @@ public class MainActivity extends Activity {
         listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
         Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.88),-1);w.setGravity(Gravity.LEFT);}
-        create.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
+        create.setTag(dialog);backup.setTag(dialog);restore.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
         for(int i=0;i<list.getChildCount();i++){View child=list.getChildAt(i);if(child instanceof LinearLayout)child.setTag(dialog);}
     }
 
@@ -258,7 +264,7 @@ public class MainActivity extends Activity {
             JSONObject c=findChat(id);if(c!=null){try{c.put("title",input.getText().toString().trim().isEmpty()?"Новый чат":input.getText().toString().trim());}catch(Exception ignored){}saveChats();showChats();}
         }).show();
     }
-    private void deleteChat(String id){
+    @Override protected void onDestroy(){if(speechRecognizer!=null)speechRecognizer.destroy();if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}\n    private void deleteChat(String id){
         JSONArray next=new JSONArray();for(int i=0;i<chats.length();i++){JSONObject c=chats.optJSONObject(i);if(c!=null&&!id.equals(c.optString("id")))next.put(c);}
         chats=next;if(chats.length()==0)createChat(false);else if(id.equals(currentId))currentId=findChatId(0);saveChats();render();showChats();
     }
