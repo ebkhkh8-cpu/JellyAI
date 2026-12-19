@@ -410,34 +410,26 @@ public class MainActivity extends Activity {
         if(addUser)addMessage("user","Создай изображение: "+finalPrompt,null);
         imageGenerating=true;renderMessages();
         new Thread(()->{
-            String path=null;
+            File out=null;
             try{
-                String translated=translatePromptToEnglish(finalPrompt);
-                String encoded=URLEncoder.encode(translated,"UTF-8").replace("+","%20");
-                URL url=new URL("https://image.pollinations.ai/prompt/"+encoded+"?width=768&height=768&nologo=true&safe=true");
-                HttpURLConnection connection=(HttpURLConnection)url.openConnection();
-                connection.setConnectTimeout(15000);connection.setReadTimeout(120000);
-                connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 Android app");
-                int code=connection.getResponseCode();
-                if(code==200){
-                    File dir=new File(getFilesDir(),"generated_images");if(!dir.exists())dir.mkdirs();
-                    File out=new File(dir,"ocean_"+System.currentTimeMillis()+".jpg");
-                    try(InputStream in=new BufferedInputStream(connection.getInputStream());FileOutputStream stream=new FileOutputStream(out)){
-                        byte[] buffer=new byte[8192];int count;long total=0;
-                        while((count=in.read(buffer))!=-1){total+=count;if(total>8L*1024L*1024L)throw new IOException("Image too large");stream.write(buffer,0,count);}
-                    }
-                    path=out.getAbsolutePath();
-                }
-                connection.disconnect();
+                // JellyAI draws the image locally with its own procedural graphics engine.
+                android.graphics.Bitmap bitmap=JellyArtGenerator.generate(finalPrompt);
+                File dir=new File(getFilesDir(),"generated_images");
+                if(!dir.exists()&&!dir.mkdirs())throw new IOException("Cannot create image folder");
+                out=new File(dir,"jelly_art_"+System.currentTimeMillis()+".png");
+                try(FileOutputStream stream=new FileOutputStream(out)){
+                    if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))
+                        throw new IOException("PNG encoding failed");
+                    stream.flush();
+                }finally{bitmap.recycle();}
             }catch(Exception ignored){}
-            final String resultPath=path;
+            final File resultFile=out;
             runOnUiThread(()->{
-                if(resultPath!=null){
-                    moderateGeneratedImage(new File(resultPath));
+                if(resultFile!=null&&resultFile.exists()&&resultFile.length()>0){
+                    moderateGeneratedImage(resultFile);
                 }else{
                     imageGenerating=false;
-                    addMessage("assistant","Не получилось создать картинку. Сервис мог быть занят или ограничить частоту запросов. Попробуй немного позже.",null);
+                    addMessage("assistant","Не получилось нарисовать изображение. Попробуй другое описание.",null);
                 }
             });
         }).start();
