@@ -143,7 +143,7 @@ public class JellySeaModel {
             if(eat('+'))return factor();
             if(eat('-'))return -factor();
             if(s.startsWith("sqrt",pos)){
-                pos+=4;next();
+                pos+=3;next();
                 if(!eat('('))throw new IllegalArgumentException();
                 double v=expression();if(!eat(')')||v<0)throw new IllegalArgumentException();
                 return Math.sqrt(v);
