@@ -65,7 +65,9 @@ public final class JellyVideoGenerator {
     }
 
     private static byte[] toNV12(Bitmap bitmap){
-        int[] pixels=new int[W*H];bitmap.getPixels(pixels,0,W,0,0,W,H);
+        Bitmap scaled=Bitmap.createScaledBitmap(bitmap,W,H,true);
+        int[] pixels=new int[W*H];scaled.getPixels(pixels,0,W,0,0,W,H);
+        if(scaled!=bitmap)scaled.recycle();
         byte[] out=new byte[W*H*3/2];int yi=0,uv=W*H;
         for(int row=0;row<H;row++)for(int col=0;col<W;col++){
             int c=pixels[row*W+col],r=(c>>16)&255,g=(c>>8)&255,b=c&255;
