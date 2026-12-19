@@ -1,0 +1,31 @@
+name: JellySea training smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tiny-training-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install training dependencies
+        run: python -m pip install -r training/requirements.txt
+      - name: Collect a small public text sample
+        run: python training/collect_wikipedia.py --limit 30 --concurrency 3
+      - name: Train a tiny from-scratch prototype
+        run: python training/train.py --steps 20 --batch 4 --context 128 --dim 64 --layers 2 --heads 2
+      - name: Upload experimental checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: jellysea-experimental-checkpoint
+          path: training/output/
+          if-no-files-found: error
