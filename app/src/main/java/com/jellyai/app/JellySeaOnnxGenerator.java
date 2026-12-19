@@ -12,7 +12,7 @@ public final class JellySeaOnnxGenerator {
     private JellySeaOnnxGenerator(){}
     private static long[] tokenize(String prompt){
         long[] out=new long[TOKENS];
-        String[] words=(prompt==null?"":prompt.toLowerCase(Locale.ROOT).trim().split("\\s+"));
+        String clean=prompt==null?"":prompt.toLowerCase(Locale.ROOT).trim();\n        String[] words=clean.isEmpty()?new String[0]:clean.split("\\s+");
         for(int w=0;w<Math.min(words.length,TOKENS);w++){
             long hash=0;int index=0;
             for(int cp:words[w].codePoints().toArray())hash+=(long)(++index)*cp;
