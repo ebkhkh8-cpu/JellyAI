@@ -16,8 +16,8 @@ import java.util.concurrent.*;
 
 public class KnowledgeSyncWorker extends Worker {
     private static final String[][] PAGES={
-        {"ai","Artificial_intelligence"},{"space","Solar_System"},{"computer","Computer"},{"history","History"},{"ocean","Ocean"},{"energy","Energy"},{"biology","Animal"},{"czech","Czech_Republic"},
-        {"physics","Physics"},{"chemistry","Chemistry"},{"mathematics","Mathematics"},{"geography","Geography"},{"astronomy","Astronomy"},{"climate","Climate_change"},{"electricity","Electricity"},{"robotics","Robot"},{"internet","Internet"},{"programming","Computer_programming"},{"cell","Cell_biology"},{"medicine","Medicine"},{"plants","Plant"},{"animals","Mammal"},{"marine","Marine_biology"},{"europe","Europe"},{"prague","Prague"},{"brno","Brno"},{"democracy","Democracy"},{"language","Language"},{"art","Art"},{"music","Music"},{"inventions","Invention"},{"ecology","Ecology"}
+        {"ai","Искусственный_интеллект"},{"space","Космос"},{"computer","Компьютер"},{"history","История"},{"ocean","Океан"},{"energy","Энергия"},{"biology","Биология"},{"czech","Чехия"},
+        {"physics","Физика"},{"chemistry","Химия"},{"mathematics","Математика"},{"geography","География"},{"astronomy","Астрономия"},{"climate","Изменение_климата"},{"electricity","Электричество"},{"robotics","Робот"},{"internet","Интернет"},{"programming","Программирование"},{"cell","Клетка"},{"medicine","Медицина"},{"plants","Растение"},{"animals","Животные"},{"marine","Морская_биология"},{"europe","Европа"},{"prague","Прага"},{"brno","Брно"},{"democracy","Демократия"},{"language","Язык"},{"art","Искусство"},{"music","Музыка"},{"inventions","Изобретение"},{"ecology","Экология"}
     };
     public KnowledgeSyncWorker(@NonNull Context c,@NonNull WorkerParameters p){super(c,p);}
 
@@ -42,7 +42,7 @@ public class KnowledgeSyncWorker extends Worker {
     private boolean downloadPage(String key,String page,SharedPreferences prefs){
         HttpURLConnection connection=null;
         try{
-            URL url=new URL("https://en.wikipedia.org/api/rest_v1/page/summary/"+page);
+            URL url=new URL("https://ru.wikipedia.org/api/rest_v1/page/summary/"+page);
             connection=(HttpURLConnection)url.openConnection();
             connection.setConnectTimeout(4000);connection.setReadTimeout(5000);
             connection.setRequestProperty("User-Agent","JellyAI/1.1 (Android educational project)");
