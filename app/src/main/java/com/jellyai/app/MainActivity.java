@@ -258,6 +258,11 @@ public class MainActivity extends Activity {
         pendingImage=null;addMessage("user",q,image);
         String answer;
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
+        if(isVideoPrompt(q)){
+            String prompt=extractVideoPrompt(q);
+            addMessage("assistant","Поняла: ты хочешь создать видео на тему «"+(prompt.isEmpty()?"без описания":prompt)+"». Видеогенератор JellyAI пока не подключён, поэтому сам ролик я сейчас создать не могу. Команду распознала правильно.",null);
+            return;
+        }
         if(isImagePrompt(q)){
             String prompt=extractImagePrompt(q);
             if(!isAllowedImagePrompt(prompt)){addMessage("assistant","Я не могу создать такое изображение. Попробуй безопасное описание без сексуального или графического насилия и опасных сцен.",null);return;}
@@ -345,6 +350,15 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+    private boolean isVideoPrompt(String q){
+        String x=normalizePrompt(q);
+        return x.startsWith("создай видео")||x.startsWith("сделай видео")||x.startsWith("сгенерируй видео")||
+            x.startsWith("создать видео")||x.startsWith("generate video")||x.startsWith("create a video")||
+            x.startsWith("make a video")||x.startsWith("animate ");
+    }
+    private String extractVideoPrompt(String q){
+        return q.replaceFirst("(?iu)^\\s*(создай видео|сделай видео|сгенерируй видео|создать видео|generate video|create a video|make a video|animate)\\s*[:,-]?\\s*","").trim();
+    }
     private boolean isImagePrompt(String q){
         String x=normalizePrompt(q);
         return x.startsWith("нарисуй ")||x.equals("нарисуй")||x.startsWith("нарисовать ")||x.startsWith("сгенерируй ")||
