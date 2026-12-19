@@ -74,7 +74,7 @@ public final class JellyArtGenerator {
         if (has(q,"цвет","роза","flower","rose")) drawFlower(c,p,random);
         if (has(q,"ракета","rocket","космический корабль")) drawRocket(c,p);
         if (has(q,"планет","сатурн","planet","saturn")) drawPlanet(c,p);
-        if (has(q,"собак","пёс","пес","dog","puppy")) drawDog(c,p);
+        if (has(q,"собак","пёс","пес","dog","puppy")) drawDog(c,p,random);
         drawPixelTexture(c,p,random,night);
         // subtle foreground frame and grain-like speckles
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(0x33FFFFFF);
