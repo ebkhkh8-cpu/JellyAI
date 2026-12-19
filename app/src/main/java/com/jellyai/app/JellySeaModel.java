@@ -17,8 +17,8 @@ public class JellySeaModel {
         if(q.isEmpty())return "Напиши, что у тебя на уме. Я попробую помочь.";
         Double n=calc(q);if(n!=null)return "Получилось: "+fmt(n)+".";
         if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return "Привет! Рада тебя видеть в чате. Что сегодня обсудим?";
-        if(has(q,"кто ты","как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности"))
-            return "Я JellyAI Ocean (1) — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с базой знаний, озвучивать ответы и распознавать базовые объекты на фото. В бета-версии могу создавать изображения. Важно: я пока не большая языковая модель уровня Claude — часть моих ответов основана на локальных правилах и справочных источниках.";
+        if(identityIntent(q)||has(q,"как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности","who are you","what are you"))
+            return "Я JellyAI Ocean (1) — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с локальной базой знаний, озвучивать ответы и распознавать некоторые объекты на фото. В бета-версии могу создавать изображения. Я пока не большая языковая модель уровня Claude: мои ответы и распознавание ограничены подключёнными инструментами.";
         if(has(q,"как дела","как ты","как поживаешь"))return "Всё хорошо — готова помочь 🙂 А у тебя что нового?";
         if(has(q,"спасибо","благодарю"))return "Всегда пожалуйста! Если появится ещё вопрос — разберёмся.";
         String poem=poemReply(q);
@@ -143,6 +143,17 @@ public class JellySeaModel {
     }
     private String norm(String s){return s.toLowerCase(Locale.ROOT).replace('ё','е').replaceAll("[^\\p{L}\\p{N}+*/^().,% -]"," ").replaceAll("\\s+"," ").trim();}
     private boolean has(String q,String... a){for(String s:a)if(q.contains(s))return true;return false;}
+    private boolean identityIntent(String q){
+        if((q.contains("кто")&&q.contains("ты"))||q.contains("ты кто")||q.contains("кто ты"))return true;
+        if(q.contains("who")&&q.contains("you"))return true;
+        String[] words=q.split(" ");
+        boolean who=false,you=false;
+        for(String word:words){
+            if(dist(word,"кто")<=1||dist(word,"who")<=1)who=true;
+            if(dist(word,"ты")<=1||dist(word,"you")<=1)you=true;
+        }
+        return who&&you;
+    }
     private boolean isCzech(String q){return has(q,"чех","чешск","czech","прага","чешская республика")||fuzzy(q,"чезия")||fuzzy(q,"чехия");}
     private boolean fuzzy(String q,String w){for(String x:q.split(" "))if(Math.abs(x.length()-w.length())<=1&&dist(x,w)<=1)return true;return false;}
     private int dist(String a,String b){int[] p=new int[b.length()+1],c=new int[b.length()+1];for(int j=0;j<=b.length();j++)p[j]=j;for(int i=1;i<=a.length();i++){c[0]=i;for(int j=1;j<=b.length();j++)c[j]=Math.min(Math.min(c[j-1]+1,p[j]+1),p[j-1]+(a.charAt(i-1)==b.charAt(j-1)?0:1));int[] t=p;p=c;c=t;}return p[b.length()];}
