@@ -134,6 +134,7 @@ public class JellySeaModel {
         double expression(){double x=term();for(;;){if(eat('+'))x+=term();else if(eat('-'))x-=term();else return x;}}
         double term(){double x=factor();for(;;){if(eat('*'))x*=factor();else if(eat('/')){double d=factor();if(d==0)throw new ArithmeticException();x/=d;}else if(eat('%'))x%=factor();else return x;}}
         double factor(){
+            while(ch==' ')next();
             if(eat('+'))return factor();
             if(eat('-'))return -factor();
             double x;
