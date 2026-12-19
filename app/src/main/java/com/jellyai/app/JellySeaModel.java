@@ -17,7 +17,7 @@ public class JellySeaModel {
         if(q.isEmpty())return "Напиши вопрос или сообщение — я попробую помочь.";
         
         Double result=calculateFromText(q);
-        if(result!=null)return "Получилось: "+format(result)+"\n\nЯ вычислил это локально, без интернета.";
+        if(result!=null)return original+" = "+format(result)+"\n\nРешено локально, без интернета.";
         
         if(has(q,"привет","здравствуй","хай","hello","hi","доброе утро","добрый вечер","добрый день"))
             return "Привет! 🪼 Что хочешь узнать или придумать?";
