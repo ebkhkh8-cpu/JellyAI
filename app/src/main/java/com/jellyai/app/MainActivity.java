@@ -319,7 +319,7 @@ public class MainActivity extends Activity {
     private void addMenuRow(LinearLayout parent,String glyph,String title,String subtitle,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(10),dp(12),dp(10));
         row.setBackground(shape(surface,14));
-        TextView icon=text(glyph,19,accent);icon.setGravity(Gravity.CENTER);
+        IconView icon=new IconView(glyph,accent);
         row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(38)));
         LinearLayout labels=column();TextView t=text(title,14,textColor);t.setTypeface(null,Typeface.BOLD);
         TextView st=text(subtitle,11,muted);labels.addView(t);labels.addView(st);
