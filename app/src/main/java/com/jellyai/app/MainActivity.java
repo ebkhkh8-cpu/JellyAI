@@ -390,9 +390,9 @@ public class MainActivity extends Activity {
     private boolean isImagePrompt(String q){
         String x=normalizePrompt(q);
         return x.startsWith("нарисуй ")||x.equals("нарисуй")||x.startsWith("нарисовать ")||
-            x.startsWith("сгенерируй фото ")||x.startsWith("сгенерируй картинку ")||x.startsWith("сгенерируй изображение ")||
-            x.startsWith("создай фото ")||x.startsWith("создай картинку ")||x.startsWith("создай изображение ")||
-            x.startsWith("сделай фото ")||x.startsWith("сделай картинку ")||x.startsWith("сделай изображение ")||
+            x.startsWith("сгенерируй фото ")||x.startsWith("сгенерируй фотографию ")||x.startsWith("сгенерируй картинку ")||x.startsWith("сгенерируй изображение ")||
+            x.startsWith("создай фото ")||x.startsWith("создай фотографию ")||x.startsWith("создай картинку ")||x.startsWith("создай изображение ")||
+            x.startsWith("сделай фото ")||x.startsWith("сделай фотографию ")||x.startsWith("сделай картинку ")||x.startsWith("сделай изображение ")||
             x.startsWith("draw ")||x.equals("draw")||x.startsWith("paint ")||x.startsWith("create an image ")||
             x.startsWith("make an image ")||x.startsWith("generate image ")||x.startsWith("generate a picture ")||
             x.startsWith("create a picture ")||x.startsWith("draw me ");
@@ -410,7 +410,7 @@ public class MainActivity extends Activity {
         return true;
     }
     private String extractImagePrompt(String q){
-        return q.replaceFirst("(?iu)^\\s*(нарисуй|нарисовать|сгенерируй фото|сгенерируй изображение|сгенерируй картинку|создай фото|сгенерируй|создай картинку|создай изображение|сделай фото|сделай картинку|сделай изображение|generate image|generate a picture|create an image|create a picture|make an image|draw me|draw|paint)\\s*[:,-]?\\s*","").trim();
+        return q.replaceFirst("(?iu)^\\s*(нарисуй|нарисовать|сгенерируй фотографию|сгенерируй фото|сгенерируй изображение|сгенерируй картинку|создай фотографию|сделай фотографию|создай фото|сделай фото|сгенерируй|создай картинку|создай изображение|сделай фото|сделай картинку|сделай изображение|generate image|generate a picture|create an image|create a picture|make an image|draw me|draw|paint)\\s*[:,-]?\\s*","").trim();
     }
     private String translatePromptToEnglish(String prompt){
         HttpURLConnection c=null;
