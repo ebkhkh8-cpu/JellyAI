@@ -275,6 +275,175 @@ public class MainActivity extends Activity {
         for(int i=0;i<list.getChildCount();i++){View child=list.getChildAt(i);if(child instanceof LinearLayout)child.setTag(dialog);}
     }
 
+
+    private void startVoiceInput(){
+        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+            Toast.makeText(this,"На устройстве нет службы распознавания речи",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_AUDIO);
+            return;
+        }
+        try{
+            if(speechRecognizer!=null)speechRecognizer.destroy();
+            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new RecognitionListener(){
+                public void onReadyForSpeech(Bundle b){}
+                public void onBeginningOfSpeech(){}
+                public void onRmsChanged(float v){}
+                public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){}
+                public void onError(int e){runOnUiThread(()->Toast.makeText(MainActivity.this,"Не удалось распознать речь. Попробуй ещё раз.",Toast.LENGTH_SHORT).show());}
+                public void onResults(Bundle b){
+                    ArrayList<String> results=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(results!=null&&!results.isEmpty()&&composer!=null){
+                        composer.setText(results.get(0));
+                        composer.setSelection(composer.length());
+                    }
+                }
+                public void onPartialResults(Bundle b){}
+                public void onEvent(int a,Bundle b){}
+            });
+            Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");
+            speechRecognizer.startListening(intent);
+            Toast.makeText(this,"Слушаю…",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){
+            Toast.makeText(this,"Голосовой ввод недоступен",Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==REQUEST_AUDIO&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();
+    }
+
+    private void speak(String value){
+        if(ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
+    }
+
+    private String russianLabel(String label){
+        String x=label.toLowerCase(Locale.ROOT);
+        if(x.contains("cat"))return "кот";
+        if(x.contains("dog"))return "собака";
+        if(x.contains("person"))return "человек";
+        if(x.contains("car"))return "машина";
+        if(x.contains("bird"))return "птица";
+        if(x.contains("food"))return "еда";
+        if(x.contains("flower"))return "цветок";
+        if(x.contains("computer"))return "компьютер";
+        if(x.contains("phone"))return "телефон";
+        return label;
+    }
+
+    private void analyzeImage(Uri uri){
+        Toast.makeText(this,"Изучаю изображение…",Toast.LENGTH_SHORT).show();
+        try{
+            InputImage image=InputImage.fromFilePath(this,uri);
+            ImageLabeler labeler=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS);
+            labeler.process(image).addOnSuccessListener(labels->{
+                StringBuilder found=new StringBuilder();
+                int count=0;
+                for(ImageLabel label:labels){
+                    if(count++>=5)break;
+                    if(found.length()>0)found.append(", ");
+                    found.append(russianLabel(label.getText()));
+                    found.append(" (").append(Math.round(label.getConfidence()*100)).append("%)");
+                }
+                String answer;
+                if(found.length()==0){
+                    answer="Я пока не смог уверенно определить объекты на этой фотографии. Попробуй другое изображение с более чётким объектом.";
+                }else{
+                    answer="На изображении, похоже, есть: "+found+".\\n\\nЯ распознал объекты на устройстве. Надписи и смысл мемов могу определить не всегда. Что именно тебе нравится в этой картинке?";
+                }
+                addMessage("assistant",answer,null);
+                speak(answer);
+                labeler.close();
+            }).addOnFailureListener(error->{
+                String answer="Не получилось распознать эту картинку. Проверь, что изображение доступно, и попробуй ещё раз.";
+                addMessage("assistant",answer,null);
+                speak(answer);
+                labeler.close();
+            });
+        }catch(Exception e){
+            addMessage("assistant","Не удалось открыть изображение. Попробуй прикрепить его ещё раз.",null);
+        }
+    }
+
+    private void exportMemory(){
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE,"JellyAI-memory.json");
+        startActivityForResult(intent,EXPORT_MEMORY);
+    }
+
+    private void importMemory(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        startActivityForResult(intent,IMPORT_MEMORY);
+    }
+
+    private JSONObject makeBackup() throws Exception{
+        JSONObject root=new JSONObject();
+        root.put("version",1);
+        root.put("chats",chats);
+        JSONObject knowledge=new JSONObject();
+        for(Map.Entry<String,?> entry:getSharedPreferences("jelly_knowledge",0).getAll().entrySet()){
+            knowledge.put(entry.getKey(),entry.getValue());
+        }
+        root.put("knowledge",knowledge);
+        return root;
+    }
+
+    private void writeBackup(Uri uri){
+        try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
+            if(out==null)throw new Exception("No output stream");
+            out.write(makeBackup().toString(2).getBytes("UTF-8"));
+            Toast.makeText(this,"Память сохранена в файл",Toast.LENGTH_LONG).show();
+        }catch(Exception e){
+            Toast.makeText(this,"Не удалось сохранить память",Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void readBackup(Uri uri){
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+            if(in==null)throw new Exception("No input stream");
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            byte[] buffer=new byte[4096];
+            int count;
+            while((count=in.read(buffer))>0)bytes.write(buffer,0,count);
+            JSONObject root=new JSONObject(new String(bytes.toByteArray(),"UTF-8"));
+            JSONArray restored=root.optJSONArray("chats");
+            if(restored!=null)chats=restored;
+            JSONObject knowledge=root.optJSONObject("knowledge");
+            if(knowledge!=null){
+                SharedPreferences.Editor editor=getSharedPreferences("jelly_knowledge",0).edit();
+                java.util.Iterator<String> keys=knowledge.keys();
+                while(keys.hasNext()){
+                    String key=keys.next();
+                    Object value=knowledge.get(key);
+                    if(value instanceof String)editor.putString(key,(String)value);
+                    else if(value instanceof Boolean)editor.putBoolean(key,(Boolean)value);
+                    else if(value instanceof Integer)editor.putInt(key,(Integer)value);
+                    else if(value instanceof Long)editor.putLong(key,(Long)value);
+                    else if(value instanceof Double)editor.putFloat(key,((Double)value).floatValue());
+                }
+                editor.apply();
+            }
+            if(chats.length()==0)createChat(false);
+            currentId=findChatId(0);
+            saveChats();
+            render();
+            Toast.makeText(this,"Память восстановлена",Toast.LENGTH_LONG).show();
+        }catch(Exception e){
+            Toast.makeText(this,"Не удалось прочитать файл памяти",Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void renameChat(String id,String old){
         EditText input=new EditText(this);input.setText(old);
         new AlertDialog.Builder(this).setTitle("Название чата").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
