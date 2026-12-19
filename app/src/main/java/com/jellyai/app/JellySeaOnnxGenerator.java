@@ -39,7 +39,7 @@ public final class JellySeaOnnxGenerator {
                 for(int p=0;p<i;p++)System.arraycopy(patches[p],0,sequence,p*PATCH_DIM,PATCH_DIM);
                 try( OnnxTensor patchTensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(sequence),new long[]{1,length,PATCH_DIM});
                      OnnxTensor tokenTensor=OnnxTensor.createTensor(env,LongBuffer.wrap(text),new long[]{1,TOKENS});
-                     OrtSession.Result result=session.run(Map.of("target_patches",patchTensor,"tokens",tokenTensor))){
+                     OrtSession.Result result=session.run(new HashMap<String,OnnxTensor>(){{put("target_patches",patchTensor);put("tokens",tokenTensor);}})){
                     float[][][] predicted=(float[][][])result.get(0).getValue();
                     float[] next=predicted[0][length-1];
                     for(int j=0;j<PATCH_DIM;j++)patches[i][j]=Math.max(-1f,Math.min(1f,next[j]+(float)random.nextGaussian()*0.10f));
