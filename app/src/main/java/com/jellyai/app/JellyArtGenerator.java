@@ -75,6 +75,40 @@ public final class JellyArtGenerator {
         return bitmap;
     }
 
+    public static Bitmap generateFrame(String prompt,int frame) {
+        Bitmap bitmap=generate(prompt);
+        Canvas canvas=new Canvas(bitmap);
+        Paint motion=new Paint(Paint.ANTI_ALIAS_FLAG);
+        String q=prompt==null?"":prompt.toLowerCase(Locale.ROOT);
+        Random random=new Random(q.hashCode()+frame*7919L);
+        if(has(q,"море","океан","пляж","sea","ocean","beach","волна")) {
+            motion.setColor(0x66FFFFFF);motion.setStrokeWidth(2.2f);
+            for(int i=0;i<24;i++){
+                float y=420+i*13+(float)Math.sin((frame+i)*0.28)*5;
+                float x=(i*67+frame*9)%850-40;
+                canvas.drawLine(x,y,x+38+(i%5)*12,y+(float)Math.sin(frame*.3+i)*2,motion);
+            }
+        } else if(has(q,"космос","звезд","ноч","space","star","night")) {
+            motion.setColor(Color.WHITE);
+            for(int i=0;i<70;i++){
+                float x=(i*97)%W,y=(i*53)%500;
+                motion.setAlpha(70+(int)(Math.abs(Math.sin(frame*.35+i))*185));
+                canvas.drawCircle(x,y,1+(i%3),motion);
+            }
+        } else {
+            // Moving atmospheric particles and subtle parallax-like highlights.
+            motion.setColor(0x55FFFFFF);
+            for(int i=0;i<34;i++){
+                float x=(i*113+frame*(2+i%4))%820-25;
+                float y=(i*71+frame*(1+i%3))%650;
+                canvas.drawCircle(x,y,1.2f+(i%3),motion);
+            }
+            motion.setColor(0x22FFFFFF);
+            canvas.drawRect(0,0,W,H,motion);
+        }
+        return bitmap;
+    }
+
     private static void drawMountains(Canvas c, Paint p, Random r, boolean night) {
         p.setColor(night?0xFF20284C:0xFF7895A8);
         Path a=new Path();a.moveTo(0,520);a.lineTo(180,270);a.lineTo(330,510);a.lineTo(480,290);a.lineTo(768,550);a.lineTo(768,768);a.lineTo(0,768);a.close();c.drawPath(a,p);
