@@ -419,14 +419,46 @@ public class MainActivity extends Activity {
             }catch(Exception ignored){}
             final String resultPath=path;
             runOnUiThread(()->{
-                imageGenerating=false;
                 if(resultPath!=null){
-                    addMessage("assistant","Готово! Вот что получилось по твоему описанию.",Uri.fromFile(new File(resultPath)).toString());
+                    moderateGeneratedImage(new File(resultPath));
                 }else{
+                    imageGenerating=false;
                     addMessage("assistant","Не получилось создать картинку. Сервис мог быть занят или ограничить частоту запросов. Попробуй немного позже.",null);
                 }
             });
         }).start();
+    }
+
+    private void moderateGeneratedImage(File file){
+        try{
+            InputImage input=InputImage.fromFilePath(this,Uri.fromFile(file));
+            ImageLabeler labeler=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS);
+            labeler.process(input).addOnSuccessListener(labels->{
+                boolean blocked=false;
+                for(ImageLabel label:labels){
+                    String name=label.getText().toLowerCase(Locale.ROOT);
+                    if(label.getConfidence()>=0.45f&&(name.contains("lingerie")||name.contains("underwear")||
+                        name.contains("bikini")||name.contains("nude")||name.contains("nudity")||
+                        name.contains("explicit")||name.contains("erotic")||name.contains("sexual"))){
+                        blocked=true;break;
+                    }
+                }
+                labeler.close();imageGenerating=false;
+                if(blocked){
+                    // Never display a result that the on-device classifier flags as sexual.
+                    file.delete();
+                    addMessage("assistant","Фильтр JellyAI заблокировал изображение: оно может содержать нежелательный сексуальный контент. Попробуй другое описание.",null);
+                }else{
+                    addMessage("assistant","Готово! Вот что получилось по твоему описанию.",Uri.fromFile(file).toString());
+                }
+            }).addOnFailureListener(error->{
+                labeler.close();imageGenerating=false;file.delete();
+                addMessage("assistant","Не удалось проверить безопасность готовой картинки, поэтому JellyAI не будет её показывать. Попробуй ещё раз.",null);
+            });
+        }catch(Exception e){
+            imageGenerating=false;file.delete();
+            addMessage("assistant","Не удалось проверить безопасность готовой картинки, поэтому она не показана.",null);
+        }
     }
 
     private void addMenuRow(LinearLayout parent,String glyph,String title,String subtitle,Runnable action){
