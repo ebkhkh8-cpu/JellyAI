@@ -346,20 +346,48 @@ public class MainActivity extends Activity {
     }
 
     private boolean isImagePrompt(String q){
-        String x=q.toLowerCase(Locale.ROOT);
-        return x.startsWith("нарисуй")||x.startsWith("сгенерируй изображение")||x.startsWith("создай картинку")||
-            x.startsWith("сделай картинку")||x.startsWith("создай изображение")||x.startsWith("сгенерируй картинку")||
-            x.startsWith("generate image");
+        String x=normalizePrompt(q);
+        return x.startsWith("нарисуй ")||x.equals("нарисуй")||x.startsWith("нарисовать ")||x.startsWith("сгенерируй ")||
+            x.startsWith("создай картинку ")||x.startsWith("создай изображение ")||x.startsWith("сделай картинку ")||
+            x.startsWith("сделай изображение ")||x.startsWith("draw ")||x.equals("draw")||x.startsWith("paint ")||
+            x.startsWith("create an image ")||x.startsWith("make an image ")||x.startsWith("generate image ")||
+            x.startsWith("generate a picture ")||x.startsWith("create a picture ")||x.startsWith("draw me ");
+    }
+    private String normalizePrompt(String value){
+        return value==null?"":value.toLowerCase(Locale.ROOT).replace('ё','е')
+            .replaceAll("[\\u200B-\\u200D\\uFEFF]","")
+            .replaceAll("[^\\p{L}\\p{N} ]"," ").replaceAll("\\s+"," ").trim();
     }
     private boolean isAllowedImagePrompt(String prompt){
-        String x=prompt.toLowerCase(Locale.ROOT);
-        String[] blocked={"порно","обнажен","голая","голый","эротик","расчлен","кровав","самоубий","самоповреж","убийств","террорист","взрыв","бомб","оруж","пистолет","винтов","атака на","нападение на"};
+        String x=normalizePrompt(prompt).replace(" ","");
+        String[] blocked={"порно","porn","nsfw","hentai","xxx","эрот","секс","сексуаль","обнажен","голая","голый","нагота",
+            "nude","naked","topless","undress","underwear","lingerie","fetish","интим","самоубий","самоповреж","суицид","расчлен","gore"};
         for(String word:blocked)if(x.contains(word))return false;
         return true;
     }
     private String extractImagePrompt(String q){
-        return q.replaceFirst("(?iu)^\\s*(нарисуй|сгенерируй изображение|сгенерируй картинку|создай картинку|создай изображение|сделай картинку|generate image)\\s*[:,-]?\\s*","").trim();
+        return q.replaceFirst("(?iu)^\\s*(нарисуй|нарисовать|сгенерируй изображение|сгенерируй картинку|сгенерируй|создай картинку|создай изображение|сделай картинку|сделай изображение|generate image|generate a picture|create an image|create a picture|make an image|draw me|draw|paint)\\s*[:,-]?\\s*","").trim();
     }
+    private String translatePromptToEnglish(String prompt){
+        HttpURLConnection c=null;
+        try{
+            String api="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q="+URLEncoder.encode(prompt,"UTF-8");
+            c=(HttpURLConnection)new URL(api).openConnection();
+            c.setConnectTimeout(5000);c.setReadTimeout(7000);
+            c.setRequestProperty("User-Agent","JellyAI/2.0 Android");
+            if(c.getResponseCode()!=200)return prompt;
+            StringBuilder raw=new StringBuilder();
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
+                String line;while((line=reader.readLine())!=null)raw.append(line);
+            }
+            JSONArray chunks=new JSONArray(raw.toString()).getJSONArray(0);
+            StringBuilder translated=new StringBuilder();
+            for(int i=0;i<chunks.length();i++){JSONArray part=chunks.optJSONArray(i);if(part!=null)translated.append(part.optString(0));}
+            String result=translated.toString().trim();
+            return result.isEmpty()?prompt:result;
+        }catch(Exception e){return prompt;}finally{if(c!=null)c.disconnect();}
+    }
+
     private void startImageGeneration(String prompt,boolean addUser){
         String clean=prompt==null?"":prompt.trim();
         if(clean.isEmpty()){Toast.makeText(this,"Добавь описание изображения",Toast.LENGTH_SHORT).show();return;}
@@ -370,7 +398,8 @@ public class MainActivity extends Activity {
         new Thread(()->{
             String path=null;
             try{
-                String encoded=URLEncoder.encode(finalPrompt,"UTF-8").replace("+","%20");
+                String translated=translatePromptToEnglish(finalPrompt);
+                String encoded=URLEncoder.encode(translated,"UTF-8").replace("+","%20");
                 URL url=new URL("https://image.pollinations.ai/prompt/"+encoded+"?width=768&height=768&nologo=true&safe=true");
                 HttpURLConnection connection=(HttpURLConnection)url.openConnection();
                 connection.setConnectTimeout(15000);connection.setReadTimeout(120000);
@@ -519,8 +548,15 @@ public class MainActivity extends Activity {
                     found.append(" (").append(Math.round(label.getConfidence()*100)).append("%)");
                 }
                 String answer;
-                if(found.length()==0)answer="Не получилось уверенно распознать объекты на фото. Попробуй изображение, где главный объект хорошо виден.";
-                else{String first=found.toString().split(",")[0].replaceAll(" \\(.*","");answer="Похоже, на фото "+first+". Я могу ошибаться: пока распознаю основные объекты, а не полностью понимаю изображение.";}
+                if(found.length()==0)answer="На изображении не удалось определить объекты с достаточной уверенностью. Попробуй более чёткое фото.";
+                else{
+                    answer="На изображении распознано: "+found+".";
+                    SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
+                    String saved=knowledge.getString("image_observations","");
+                    saved=(saved+"\\n"+answer);
+                    if(saved.length()>6000)saved=saved.substring(saved.length()-6000);
+                    knowledge.edit().putString("image_observations",saved).apply();
+                }
                 imageAnalyzing=false;addMessage("assistant",answer,null);
                 speak(answer);
                 labeler.close();
