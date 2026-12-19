@@ -3,7 +3,7 @@ package com.jellyai.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
-import android.content.Intent;
+import android.content.Intent;\nimport android.content.SharedPreferences;
 import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
