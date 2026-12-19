@@ -1,6 +1,10 @@
 name: JellySea training smoke test
 
 on:
+  push:
+    paths:
+      - 'training/**'
+      - '.github/workflows/jellysea-training-smoke.yml'
   workflow_dispatch:
 
 permissions:
