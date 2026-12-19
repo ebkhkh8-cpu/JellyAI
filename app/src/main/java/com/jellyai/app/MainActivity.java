@@ -120,6 +120,9 @@ public class MainActivity extends Activity {
             case "image":c.drawRoundRect(-9,-7,9,7,2,2,p);c.drawCircle(-3,-2,1.5f,p);c.drawLine(-7,5,-1,-1,p);c.drawLine(-1,-1,3,3,p);c.drawLine(3,3,7,-2,p);break;
             case "mic":c.drawRoundRect(-4,-9,4,4,4,4,p);c.drawArc(-8,-5,8,9,0,180,false,p);c.drawLine(0,9,0,12,p);c.drawLine(-4,12,4,12,p);break;
             case "send":c.drawLine(-8,0,8,0,p);c.drawLine(2,-5,8,0,p);c.drawLine(2,5,8,0,p);break;
+            case "settings":c.drawCircle(0,0,4,p);for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine((float)Math.cos(a)*6,(float)Math.sin(a)*6,(float)Math.cos(a)*9,(float)Math.sin(a)*9,p);}break;
+            case "export":c.drawLine(0,7,0,-7,p);c.drawLine(-4,-3,0,-7,p);c.drawLine(4,-3,0,-7,p);c.drawLine(-8,5,-8,9,p);c.drawLine(-8,9,8,9,p);c.drawLine(8,9,8,5,p);break;
+            case "import":c.drawLine(0,-7,0,7,p);c.drawLine(-4,3,0,7,p);c.drawLine(4,3,0,7,p);c.drawLine(-8,-5,-8,-9,p);c.drawLine(-8,-9,8,-9,p);c.drawLine(8,-9,8,-5,p);break;
             }c.restore();}
     }
 
@@ -284,10 +287,10 @@ public class MainActivity extends Activity {
         View divider=new View(this);divider.setBackgroundColor(light?0xffdedbd4:0xff3b3d41);
         LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,dp(1));dl.topMargin=dp(18);dl.bottomMargin=dp(14);panel.addView(divider,dl);
         LinearLayout actions=column();
-        addMenuRow(actions,"＋","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
-        addMenuRow(actions,"⚙","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
-        addMenuRow(actions,"⇧","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
-        addMenuRow(actions,"⇩","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
+        addMenuRow(actions,"plus","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
+        addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
+        addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
+        addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
         panel.addView(actions);
         TextView section=text("ВАШИ ЧАТЫ",11,muted);section.setTypeface(null,Typeface.BOLD);
         LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(22);sl.bottomMargin=dp(8);panel.addView(section,sl);
