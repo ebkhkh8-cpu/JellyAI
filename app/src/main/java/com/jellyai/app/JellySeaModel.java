@@ -54,6 +54,10 @@ public class JellySeaModel {
             else if(has(q,"ноч","луна"))subject="ночь";
             else if(has(q,"дожд"))subject="дождь";
             else if(has(q,"любов"))subject="добро";
+            else if(has(q,"собак","пёс","пес"))subject="собаку";
+            else if(has(q,"кот","кош"))subject="кота";
+            else if(has(q,"город"))subject="город";
+            else if(has(q,"мими"))subject="Мими";
             return originalPoem(subject);
         }
         return null;
@@ -90,7 +94,7 @@ public class JellySeaModel {
         "чтобы каждый вечер\n"+
         "над крышами\n"+
         "загоралась хоть одна звезда?!\n\n"+
-        "Могу прочитать его вслух, если включена озвучка в настройках.";
+        "Сейчас прочитаю его вслух.";
     }
     private String originalPoem(String subject){
         return "Вот небольшой оригинальный стих про "+subject+":\n\n"+
