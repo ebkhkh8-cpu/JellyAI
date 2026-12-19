@@ -52,7 +52,8 @@ public class MainActivity extends Activity {
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady=false;
-    private boolean imageAnalyzing=false;\n    private boolean searching=false;
+    private boolean imageAnalyzing=false;
+    private boolean searching=false;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
