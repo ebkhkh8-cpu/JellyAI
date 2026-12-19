@@ -13,7 +13,7 @@ permissions:
 jobs:
   tiny-training-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -23,7 +23,9 @@ jobs:
           cache-dependency-path: training/requirements.txt
       - name: Install training dependencies
         run: python -m pip install -r training/requirements.txt
-      - name: Test original image and video networks
+      - name: Test patch painter and space-time model
+        run: cd training && python -m unittest -v test_painter.py
+      - name: Test original diffusion prototypes
         run: cd training && python -m unittest -v test_vision.py
       - name: Collect a small public text sample
         run: python training/collect_wikipedia.py --limit 30 --concurrency 3
