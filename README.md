@@ -5,9 +5,9 @@ JellyAI is an Android app plus a research lab for training original AI models fr
 ## Original model work
 
 The `training/` folder contains:
-- a byte-level decoder Transformer for text;
-- an original caption-conditioned diffusion prototype for images;
-- an original temporal denoising prototype for short video clips;
+- a byte-level decoder Transformer for text, with a sampler;
+- an original caption-conditioned diffusion prototype for images, with a sampler;
+- an original temporal denoising prototype for short video clips, with a GIF sampler;
 - bounded data preparation, training scripts, and shape/loss smoke tests.
 
 No third-party pretrained AI weights or external AI APIs are used. The models start with random weights and must be trained on suitable licensed datasets. **These are research prototypes, not GPT-3, photorealistic image generation, or production text-to-video yet.**
