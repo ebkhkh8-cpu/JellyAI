@@ -469,6 +469,19 @@ public class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
         Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
+        SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
+        int loaded=knowledge.getInt("last_sync_count",0),total=knowledge.getInt("last_sync_total",80);
+        TextView knowledgeInfo=text("База знаний: загружено "+loaded+" из "+total+" справочных тем. Это локальный кэш статей, а не переобучение нейросети.",12,muted);
+        LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(-1,-2);kp.topMargin=dp(12);box.addView(knowledgeInfo,kp);
+        Button sync=new Button(this);sync.setText("Обновить базу знаний");sync.setAllCaps(false);
+        sync.setOnClickListener(v->{
+            Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+            OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(KnowledgeSyncWorker.class).setConstraints(constraints).build();
+            WorkManager.getInstance(this).enqueueUniqueWork("jelly_manual_knowledge_sync",ExistingWorkPolicy.REPLACE,request);
+            sync.setText("Обновление запущено…");
+            Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
+        });
+        box.addView(sync);
         new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",null).show();
     }
     private void showVoicePicker(){
