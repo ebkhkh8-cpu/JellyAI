@@ -103,14 +103,19 @@ public class MainActivity extends Activity {
 
     private void render(){
         palette();
+        getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(bg);
         LinearLayout page=column();page.setPadding(dp(16),dp(8),dp(16),dp(12));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView menu=text("☰",25,textColor);menu.setGravity(Gravity.CENTER);menu.setBackground(shape(surface,24));
         menu.setOnClickListener(v->showChats());
         header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
-        TextView brand=text("JellyAI",19,textColor);brand.setTypeface(null,Typeface.BOLD);brand.setPadding(dp(14),0,0,0);
-        header.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));
+        LinearLayout brandBox=column();brandBox.setGravity(Gravity.CENTER_VERTICAL);brandBox.setPadding(dp(14),0,0,0);
+        TextView brand=text("JellyAI",19,textColor);brand.setTypeface(null,Typeface.BOLD);
+        TextView brandSub=text("Ваш личный помощник",11,muted);
+        brandBox.addView(brand);brandBox.addView(brandSub);
+        header.addView(brandBox,new LinearLayout.LayoutParams(0,dp(48),1));
         TextView fresh=text("+",29,textColor);fresh.setGravity(Gravity.CENTER);fresh.setBackground(shape(surface,24));fresh.setOnClickListener(v->createChat(true));
         header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView theme=text(light?"☾":"☼",21,textColor);theme.setGravity(Gravity.CENTER);theme.setOnClickListener(v->{light=!light;render();});
@@ -151,7 +156,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout buildComposer(){
-        LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));outer.setBackground(shape(surface,27));
+        LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));GradientDrawable composerBg=shape(surface,27);composerBg.setStroke(dp(1),light?0xffded9d0:0xff414449);outer.setBackground(composerBg);
         if(pendingImage!=null){
             LinearLayout preview=new LinearLayout(this);preview.setGravity(Gravity.CENTER_VERTICAL);
             TextView p=text("▧  Изображение прикреплено",13,accent);preview.addView(p,new LinearLayout.LayoutParams(0,-2,1));
@@ -179,7 +184,7 @@ public class MainActivity extends Activity {
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
             boolean user="user".equals(m.optString("role"));
             LinearLayout line=new LinearLayout(this);line.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
-            LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:bg,20));
+            LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:surface,20));
             String image=m.optString("image","");
             if(!image.isEmpty()){
                 try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(220),dp(170)));}catch(Exception ignored){}
