@@ -1,68 +1,57 @@
-# JellySea Sea 2.0 — own-model research lab
+# JellySea Sea 2.0 — original model research
 
-All networks in this folder are initialized randomly. No Qwen, Llama, Gemma, GPT, Stable Diffusion, or other pretrained model weights are downloaded.
+All models are initialized randomly. No Qwen, Llama, Gemma, GPT, Stable Diffusion, Sora, or other pretrained model weights are downloaded.
 
-## Model families
+## Image generation: progressive canvas painter
 
-- `jellysea_model.py`: byte-level decoder Transformer for text.
-- `jellysea_vision.py`: original caption-conditioned diffusion noise predictors for images and short video clips.
-- `train.py`, `generate_text.py`: text training and sampling.
-- `train_images.py`, `generate_image.py`: image training and sampling.
-- `train_video.py`, `generate_video.py`: temporal video training and GIF sampling.
+`jellysea_painter.py` implements a causal Transformer that predicts image patches in raster order. Every patch is conditioned on the prompt and all earlier patches. This is the closest implementation here to a model that progressively paints a canvas.
 
-These are small research architectures, not trained consumer-grade generators. Random weights produce noise until trained on a large, clean, licensed dataset. A tiny GitHub Actions smoke test only verifies that the networks run; it does not create realistic images or videos.
-
-## Training the text model
-
+Prepare paired data:
+```
+training/image_data/fox.png
+training/image_data/fox.txt
+```
+Caption text describes the image. Then:
 ```bash
 python -m pip install -r training/requirements.txt
-python training/collect_wikipedia.py --limit 100
-python training/train.py --steps 2000
-python training/generate_text.py --prompt "Привет, JellySea:"
+python training/train_painter.py --steps 2000
+python training/paint_image.py --prompt "a red fox in a snowy forest"
 ```
+The current prototype is 64x64 with 8x8 patches. It needs a substantial, diverse, licensed dataset to learn meaningful images.
 
-The current collector deliberately uses a bounded number of requests. It does not secretly browse, evade limits, or claim to ingest a million pages in one run.
+## Video generation: causal space-time model
 
-## Image training data
+`JellySeaWorldModel` generates a clip as one sequence of space-time patches. Earlier frames and earlier patches are available as context when later patches are predicted. This is inspired by the general world-model/temporal-consistency approach used in modern video research; it is not Sora's architecture or quality.
 
-Put licensed images and matching UTF-8 caption files in `training/image_data`:
-
+Prepare each clip as:
 ```
-training/image_data/dog.png
-training/image_data/dog.txt
-```
-
-Then run:
-
-```bash
-python training/train_images.py --steps 1000 --batch 4
-python training/generate_image.py --prompt "a dog running through a green field"
-```
-
-The initial model trains at 64x64 resolution. It is an architecture test, not a photorealistic generator.
-
-## Video training data
-
-Create one directory per clip. Each directory needs a caption and eight ordered frames:
-
-```
-training/video_data/dog_running/caption.txt
-training/video_data/dog_running/frame_000.png
+training/video_data/fox_running/caption.txt
+training/video_data/fox_running/frame_000.png
 ...
-training/video_data/dog_running/frame_007.png
+training/video_data/fox_running/frame_007.png
 ```
+Use eight ordered frames per clip, then:
+```bash
+python training/train_world_video.py --steps 2000 --frames 8
+python training/render_world_video.py --prompt "a red fox running through snow"
+```
+The starter model uses 32x32 frames and eight frames per clip. It is an experimental baseline, not a finished text-to-video generator.
 
-Then run:
+## Tests
 
 ```bash
-python training/train_video.py --steps 500 --frames 8
-python training/generate_video.py --prompt "a dog running across a field"
+cd training
+python -m unittest -v test_painter.py
+python -m unittest -v test_vision.py
 ```
+GitHub Actions runs these checks when training code changes.
 
-This learns a tiny temporal denoising task. It is not yet a full text-to-video product.
+## Other prototypes
 
-## Compute and Android
+- `jellysea_model.py`, `train.py`, `generate_text.py`: byte-level text Transformer.
+- `jellysea_vision.py`, `train_images.py`, `train_video.py`: earlier diffusion research prototypes.
+- `collect_wikipedia.py`: bounded public text collection for language-model experiments.
 
-Free GitHub-hosted runners are suitable for tests and tiny experiments, not GPT-3-scale language training or realistic image/video model training. Serious quality needs much larger licensed datasets, GPU compute, evaluation, and iterative training. Android inference/export is a separate integration milestone; these Python checkpoints are not yet loaded by the APK.
+## Honest limits
 
-Weights should be stored as model files on device storage, but inference still needs working memory for layers and activations. Quantization and memory mapping can reduce RAM use; they cannot eliminate it. The app should never heat the phone deliberately to train or run a model.
+Random weights initially generate meaningless outputs. Training for a few steps only tests the pipeline; it does not produce a useful image/video model. Strong quality needs much more data, compute, architecture iteration, and evaluation than free GitHub Actions provides. Python checkpoints are not yet integrated into the Android APK. Model weights can be stored on internal flash, but active layers and intermediate tensors still require RAM.
