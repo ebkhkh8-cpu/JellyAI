@@ -258,7 +258,11 @@ public class MainActivity extends Activity {
         pendingImage=null;addMessage("user",q,image);
         String answer;
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
-        if(isImagePrompt(q)){startImageGeneration(extractImagePrompt(q),false);return;}
+        if(isImagePrompt(q)){
+            String prompt=extractImagePrompt(q);
+            if(!isAllowedImagePrompt(prompt)){addMessage("assistant","Я не могу создать такое изображение. Попробуй безопасное описание без сексуального или графического насилия и опасных сцен.",null);return;}
+            startImageGeneration(prompt,false);return;
+        }
         JellySeaModel model=new JellySeaModel(this);
         answer=model.reply(q);
         if(answer==null){
@@ -273,7 +277,7 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
-        addMessage("assistant",answer,null);speak(answer);
+        addMessage("assistant",answer,null);speak(answer, q.contains("прочитай")||q.contains("почитай"));
     }
 
     private void showChats(){
@@ -335,6 +339,7 @@ public class MainActivity extends Activity {
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
             String value=prompt.getText().toString().trim();
             if(value.isEmpty()){prompt.setError("Напиши описание картинки");return;}
+            if(!isAllowedImagePrompt(value)){prompt.setError("Это описание нельзя использовать для генерации. Попробуй безопасную идею.");return;}
             dialog.dismiss();startImageGeneration(value,true);
         }));
         dialog.show();
@@ -345,6 +350,12 @@ public class MainActivity extends Activity {
         return x.startsWith("нарисуй")||x.startsWith("сгенерируй изображение")||x.startsWith("создай картинку")||
             x.startsWith("сделай картинку")||x.startsWith("создай изображение")||x.startsWith("сгенерируй картинку")||
             x.startsWith("generate image");
+    }
+    private boolean isAllowedImagePrompt(String prompt){
+        String x=prompt.toLowerCase(Locale.ROOT);
+        String[] blocked={"порно","обнажен","голая","голый","эротик","расчлен","кровав","самоубий","самоповреж","убийств","террорист","взрыв","бомб","оруж","пистолет","винтов","атака на","нападение на"};
+        for(String word:blocked)if(x.contains(word))return false;
+        return true;
     }
     private String extractImagePrompt(String q){
         return q.replaceFirst("(?iu)^\\s*(нарисуй|сгенерируй изображение|сгенерируй картинку|создай картинку|создай изображение|сделай картинку|generate image)\\s*[:,-]?\\s*","").trim();
@@ -445,8 +456,9 @@ public class MainActivity extends Activity {
         if(requestCode==REQUEST_AUDIO&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)startVoiceInput();
     }
 
-    private void speak(String value){
-        if(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false)&&ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
+    private void speak(String value){speak(value,false);}
+    private void speak(String value,boolean force){
+        if((force||getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false))&&ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
     }
     private void selectPreferredRussianVoice(){
         if(tts==null)return;String saved=getSharedPreferences("jelly_settings",0).getString("tts_voice","");
