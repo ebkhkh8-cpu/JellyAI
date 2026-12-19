@@ -14,31 +14,95 @@ public class JellySeaModel {
 
     public String reply(String input){
         String original=input==null?"":input.trim(),q=norm(original);
-        if(q.isEmpty())return "Напиши вопрос — я попробую разобраться.";
-        Double n=calc(q);if(n!=null)return original+" = "+fmt(n)+"\n\nПосчитано локально.";
-        if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return "Привет! Я JellyAI Ocean (1). Чем займёмся?";
+        if(q.isEmpty())return "Напиши, что у тебя на уме. Я попробую помочь.";
+        Double n=calc(q);if(n!=null)return "Получилось: "+fmt(n)+".";
+        if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return "Привет! Рада тебя видеть в чате. Что сегодня обсудим?";
         if(has(q,"кто ты","как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности"))
-            return "Я JellyAI Ocean (1) — экспериментальный ИИ-помощник в этом приложении. Сейчас я умею вести историю чатов, решать простые примеры, распознавать основные объекты на изображениях и искать справочную информацию в интернете, когда не знаю ответа. Я не Claude и пока не являюсь большой языковой моделью: мои ответы строятся на локальной логике и найденных источниках.";
-        if(has(q,"как дела","как ты","как поживаешь"))return "Работаю стабильно 🙂 Готов помочь с вопросом.";
-        if(has(q,"спасибо","благодарю"))return "Пожалуйста!";
+            return "Я JellyAI Ocean (1) — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с базой знаний, озвучивать ответы и распознавать базовые объекты на фото. В бета-версии могу создавать изображения. Важно: я пока не большая языковая модель уровня Claude — часть моих ответов основана на локальных правилах и справочных источниках.";
+        if(has(q,"как дела","как ты","как поживаешь"))return "Всё хорошо — готова помочь 🙂 А у тебя что нового?";
+        if(has(q,"спасибо","благодарю"))return "Всегда пожалуйста! Если появится ещё вопрос — разберёмся.";
+        String poem=poemReply(q);
+        if(poem!=null){prefs.edit().putString("last_answer",poem).apply();return poem;}
         if(isCzech(q)){prefs.edit().putString("pending_topic","czech").apply();return czech();}
         if(generic(q)){
             String pending=prefs.getString("pending_topic","");
             if("czech".equals(pending))return czech();
             String last=prefs.getString("last_answer","");
-            return last.isEmpty()?"Могу рассказать интересный факт: у осьминога три сердца. Назови тему, и я попробую объяснить её подробнее.":"Могу продолжить предыдущую тему:\n\n"+last;
+            return last.isEmpty()?"Давай! Могу начать с интересного факта: у осьминога три сердца, а кровь у него голубоватая. Хочешь ещё факт или выберем тему?":"Конечно. Мы до этого говорили вот о чём:\n\n"+last;
         }
         String quick=quick(q);if(quick!=null){prefs.edit().putString("last_answer",quick).apply();return quick;}
         String topic=topic(q);
         if(topic!=null){
             prefs.edit().putString("pending_topic",topic).apply();
             String art=prefs.getString("wiki_"+topic,"");
-            if(!art.isEmpty()&&!english(art)){String ans="Вот что я знаю про "+name(topic)+":\n\n"+art;prefs.edit().putString("last_answer",ans).apply();return ans;}
-            if("space".equals(topic))return "Космос — всё пространство за пределами Земли: звёзды, планеты, галактики, газ и пыль. Что именно интересует — планеты, чёрные дыры или Вселенная?";
-            if("ai".equals(topic))return "Искусственный интеллект — область информатики, в которой создают системы, выполняющие задачи, обычно требующие человеческого мышления: понимание языка, распознавание изображений и поиск закономерностей.";
+            if(!art.isEmpty()&&!english(art)){String ans="Вот что удалось найти про "+name(topic)+":\n\n"+art;prefs.edit().putString("last_answer",ans).apply();return ans;}
+            if("space".equals(topic))return "Космос — огромное пространство за пределами Земли. В нём находятся звёзды, планеты, галактики, туманности и многое другое. Самая интересная часть — то, что мы до сих пор не знаем, насколько велика Вселенная.";
+            if("ai".equals(topic))return "Искусственный интеллект — программы, которые умеют выполнять задачи вроде анализа текста, распознавания изображений и поиска закономерностей. Современные языковые модели учатся находить связи в огромных объёмах текстов и генерировать ответы.";
         }
-        if(isQuestion(q))return null;
-        return "Я пока не понял, что именно ты имеешь в виду. Можешь сформулировать вопрос чуть подробнее?";
+        if(isQuestion(q)||has(q,"расскажи","объясни","найди","кто такой","кто такая"))return null;
+        return "Пока не уверена, что правильно поняла тебя. Можешь чуть подробнее объяснить, что имеешь в виду?";
+    }
+
+    private String poemReply(String q){
+        if(has(q,"маяковск")&&(has(q,"стих","стихотвор","прочитай","почитай","любой","прочесть")||q.contains("маяковский")))
+            return mayakovsky();
+        if(has(q,"придумай стих","сочини стих","напиши стих","создай стих","стихотворение про","стих про")){
+            String subject="мечту";
+            if(has(q,"космос","звезд","планет"))subject="космос";
+            else if(has(q,"море","океан","волны"))subject="море";
+            else if(has(q,"дружб","друг"))subject="дружбу";
+            else if(has(q,"ноч","луна"))subject="ночь";
+            else if(has(q,"дожд"))subject="дождь";
+            else if(has(q,"любов"))subject="добро";
+            return originalPoem(subject);
+        }
+        return null;
+    }
+    private String mayakovsky(){
+        return "Владимир Маяковский — «Послушайте!» (1914)\n\n"+
+        "Послушайте!\n"+
+        "Ведь, если звезды зажигают —\n"+
+        "значит — это кому-нибудь нужно?\n"+
+        "Значит — кто-то хочет, чтобы они были?\n"+
+        "Значит — кто-то называет эти плевочки жемчужиной?\n\n"+
+        "И, надрываясь\n"+
+        "в метелях полуденной пыли,\n"+
+        "врывается к богу,\n"+
+        "боится, что опоздал,\n"+
+        "плачет,\n"+
+        "целует ему жилистую руку,\n"+
+        "просит —\n"+
+        "чтоб обязательно была звезда! —\n"+
+        "клянется —\n"+
+        "не перенесет эту беззвездную муку!\n\n"+
+        "А после\n"+
+        "ходит тревожный,\n"+
+        "но спокойный наружно.\n"+
+        "Говорит кому-то:\n"+
+        "«Ведь теперь тебе ничего?\n"+
+        "Не страшно?\n"+
+        "Да?!»\n\n"+
+        "Послушайте!\n"+
+        "Ведь, если звезды\n"+
+        "зажигают —\n"+
+        "значит — это кому-нибудь нужно?\n"+
+        "Значит — это необходимо,\n"+
+        "чтобы каждый вечер\n"+
+        "над крышами\n"+
+        "загоралась хоть одна звезда?!\n\n"+
+        "Могу прочитать его вслух, если включена озвучка в настройках.";
+    }
+    private String originalPoem(String subject){
+        return "Вот небольшой оригинальный стих про "+subject+":\n\n"+
+        "Пускай "+subject+" шумит за окном,\n"+
+        "А мысли рисуют далёкий маршрут.\n"+
+        "И даже обычный, негромкий момент\n"+
+        "Вдруг станет началом больших перемен.\n\n"+
+        "Не бойся мечтать и искать свой ответ —\n"+
+        "У каждой дороги найдётся рассвет.\n"+
+        "И пусть впереди неизвестный простор,\n"+
+        "Ты сам выбираешь следующий шаг.\n\n"+
+        "Это мой собственный текст, не цитата.";
     }
 
     public boolean needsOnlineSearch(String input){
@@ -46,41 +110,31 @@ public class JellySeaModel {
         if(q.isEmpty()||has(q,"привет","здравствуй","хай","спасибо","кто ты","как дела"))return false;
         return reply(input)==null;
     }
-
     public String searchOnline(String query){
         HttpURLConnection c=null;
         try{
             String api="https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(query,"UTF-8")+"&format=json&utf8=1&srlimit=1";
-            c=(HttpURLConnection)new URL(api).openConnection();
-            c.setConnectTimeout(6000);c.setReadTimeout(7000);
-            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.2 (Android educational app)");
+            c=(HttpURLConnection)new URL(api).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
+            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
-            String json=read(c.getInputStream());
-            JSONArray hits=new JSONObject(json).getJSONObject("query").getJSONArray("search");
-            if(hits.length()==0)return null;
-            String title=hits.getJSONObject(0).optString("title","");
+            String json=read(c.getInputStream());JSONArray hits=new JSONObject(json).getJSONObject("query").getJSONArray("search");
+            if(hits.length()==0)return null;String title=hits.getJSONObject(0).optString("title","");
             c.disconnect();c=null;
             String url="https://ru.wikipedia.org/api/rest_v1/page/summary/"+URLEncoder.encode(title.replace(' ','_'),"UTF-8");
-            c=(HttpURLConnection)new URL(url).openConnection();
-            c.setConnectTimeout(6000);c.setReadTimeout(7000);
-            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.2 (Android educational app)");
+            c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
+            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
-            JSONObject page=new JSONObject(read(c.getInputStream()));
-            String extract=page.optString("extract","");
+            JSONObject page=new JSONObject(read(c.getInputStream()));String extract=page.optString("extract","");
             if(extract.isEmpty())return null;
             prefs.edit().putString("last_answer",extract).putString("last_search_title",title).apply();
-            return "Нашла справочную информацию: "+title+"\n\n"+extract+"\n\nИсточник: Русская Википедия.";
-        }catch(Exception e){return null;}
-        finally{if(c!=null)c.disconnect();}
+            return "Сейчас посмотрела справку. Вот кратко про «"+title+"»:\n\n"+extract+"\n\nИсточник: Русская Википедия.";
+        }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
     private String read(InputStream in)throws Exception{
-        StringBuilder b=new StringBuilder();
-        try(BufferedReader r=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=r.readLine())!=null)b.append(line);}
-        return b.toString();
+        StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=r.readLine())!=null)b.append(line);}return b.toString();
     }
-
     private String czech(){
-        String s="Чехия (официально — Чешская Республика) — государство в Центральной Европе. Столица — Прага, государственный язык — чешский, валюта — чешская крона. Чехия не имеет выхода к морю и граничит с Германией, Польшей, Австрией и Словакией. Страна известна историческими городами, замками, университетами и промышленностью. Крупные города: Прага, Брно, Острава и Пльзень.";
+        String s="Чехия (официально — Чешская Республика) — государство в Центральной Европе. Столица — Прага, государственный язык — чешский, валюта — чешская крона. Чехия не имеет выхода к морю и граничит с Германией, Польшей, Австрией и Словакией. Страна известна историческими городами, замками, университетами и промышленностью. Крупные города: Прага, Брно, Острава и Пльзень.\n\nЕсли хочешь, могу отдельно рассказать про историю, города или жизнь в Чехии.";
         prefs.edit().putString("last_answer",s).putString("pending_topic","czech").apply();return s;
     }
     private String norm(String s){return s.toLowerCase(Locale.ROOT).replace('ё','е').replaceAll("[^\\p{L}\\p{N}+*/^().,% -]"," ").replaceAll("\\s+"," ").trim();}
