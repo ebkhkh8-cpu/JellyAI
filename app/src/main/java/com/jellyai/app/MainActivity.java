@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
     private View iconButton(String name,int color,int size,Runnable action){IconView v=new IconView(name,color);v.setBackground(shape(surface,24));v.setOnClickListener(x->action.run());v.setContentDescription(name);return v;}
     private class IconView extends View{
         final String name;final android.graphics.Paint p=new android.graphics.Paint(3);
-        IconView(String n,int color){super(MainActivity.this);name=n;p.setColor(color);p.setStrokeWidth(dp(1.35f));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStyle(android.graphics.Paint.Style.STROKE);}
+        IconView(String n,int color){super(MainActivity.this);name=n;p.setColor(color);p.setStrokeWidth(1.25f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStyle(android.graphics.Paint.Style.STROKE);}
         @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);c.scale(dp(1),dp(1));
             switch(name){
             case "menu":c.drawLine(-8,-5,8,-5,p);c.drawLine(-8,0,5,0,p);c.drawLine(-8,5,8,5,p);break;
