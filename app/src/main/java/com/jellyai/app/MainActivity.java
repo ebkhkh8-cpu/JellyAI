@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final String STORE="jelly_chats";
-    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404;
+    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404, PICK_MODEL=405;
     private JSONArray chats;
     private String currentId;
     private boolean light=false;
@@ -270,6 +270,9 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==EXPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){writeBackup(data.getData());return;}
         if(requestCode==IMPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}
+        if(requestCode==PICK_MODEL&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            importPainterModel(data.getData());return;
+        }
         if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             pendingImage=data.getData();
             try{getContentResolver().takePersistableUriPermission(pendingImage,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
@@ -361,7 +364,7 @@ public class MainActivity extends Activity {
     private void showImageGenerator(){
         palette();
         LinearLayout box=column();box.setPadding(dp(18),dp(10),dp(18),dp(4));
-        TextView hint=text("Опиши, что должно быть на картинке. Генерация работает через внешний сервис и требует интернет.",13,muted);
+        TextView hint=text("Опиши изображение. JellySea генерирует его локально по загруженным собственным весам.",13,muted);
         box.addView(hint);
         EditText prompt=new EditText(this);prompt.setTextColor(textColor);prompt.setHintTextColor(muted);
         prompt.setHint("Например: уютный домик у моря на закате…");prompt.setMinLines(2);prompt.setMaxLines(5);
@@ -432,16 +435,53 @@ public class MainActivity extends Activity {
         }catch(Exception e){return prompt;}finally{if(c!=null)c.disconnect();}
     }
 
+    private void pickPainterModel(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent,PICK_MODEL);
+    }
+
+    private void importPainterModel(Uri uri){
+        try{
+            File dir=new File(getFilesDir(),"models");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Не удалось создать папку моделей");
+            File target=new File(dir,"jellysea-painter.onnx");
+            try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(target)){
+                if(in==null)throw new IOException("Не удалось открыть файл");
+                byte[] buffer=new byte[1024*1024];int count;long total=0;
+                while((count=in.read(buffer))!=-1){total+=count;if(total>250L*1024*1024)throw new IOException("Файл модели больше 250 МБ");out.write(buffer,0,count);}
+            }
+            if(target.length()<1024)throw new IOException("Файл слишком маленький и не похож на модель ONNX");
+            getSharedPreferences("jelly_settings",0).edit().putString("painter_model",target.getAbsolutePath()).apply();
+            Toast.makeText(this,"Веса JellySea установлены: "+(target.length()/1024/1024)+" МБ",Toast.LENGTH_LONG).show();
+        }catch(Exception e){Toast.makeText(this,"Не удалось установить модель: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
     private void startImageGeneration(String prompt,boolean addUser){
         String clean=prompt==null?"":prompt.trim();
         if(clean.isEmpty()){Toast.makeText(this,"Добавь описание изображения",Toast.LENGTH_SHORT).show();return;}
         if(clean.length()>500)clean=clean.substring(0,500);
         if(addUser)addMessage("user","Создай изображение: "+clean,null);
-        // Never substitute procedural shapes for neural generation. The original
-        // JellySea checkpoints are not yet trained or integrated into Android.
-        addMessage("assistant",
-            "Настоящая нейросеть JellySea для изображений пока не готова: её веса ещё не обучены и не подключены к приложению. Я не буду выдавать рисунок из кругов и шаблонов за результат ИИ. Запрос сохранён в чате.",
-            null);
+        String modelPath=getSharedPreferences("jelly_settings",0).getString("painter_model","");
+        File modelFile=new File(modelPath);
+        if(!modelFile.isFile()){
+            addMessage("assistant","Сначала установи обученные веса JellySea: открой Настройки → «Загрузить веса JellySea (.onnx)». Сам файл появится после обучения и экспорта модели в Colab.",null);
+            return;
+        }
+        imageGenerating=true;renderMessages();
+        final String request=clean;
+        new Thread(()->{
+            File output=new File(getFilesDir(),"jellysea-"+UUID.randomUUID()+".png");
+            try{
+                android.graphics.Bitmap bitmap=JellySeaOnnxGenerator.generate(modelFile,request);
+                try(FileOutputStream stream=new FileOutputStream(output)){
+                    if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))throw new IOException("Не удалось сохранить PNG");
+                }finally{bitmap.recycle();}
+                runOnUiThread(()->{imageGenerating=false;addMessage("assistant","Готово. Это результат локальной генерации JellySea.",Uri.fromFile(output).toString());});
+            }catch(Exception error){
+                runOnUiThread(()->{imageGenerating=false;addMessage("assistant","Не удалось запустить JellySea: "+error.getMessage(),null);});
+            }
+        }).start();
     }
 
     private void startVideoGeneration(String prompt){
@@ -614,6 +654,10 @@ public class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
         Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
+        Button painter=new Button(this);painter.setText("Загрузить веса JellySea (.onnx)");painter.setAllCaps(false);painter.setOnClickListener(v->pickPainterModel());box.addView(painter);
+        File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
+        TextView painterInfo=text(installedPainter.isFile()?"JellySea Painter: файл модели установлен ("+(installedPainter.length()/1024/1024)+" МБ).":"JellySea Painter: веса ещё не установлены.",12,muted);
+        LinearLayout.LayoutParams painterInfoLp=new LinearLayout.LayoutParams(-1,-2);painterInfoLp.topMargin=dp(4);box.addView(painterInfo,painterInfoLp);
         SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
         int loaded=knowledge.getInt("last_sync_count",0),total=knowledge.getInt("last_sync_total",80);
         TextView knowledgeInfo=text("База знаний: загружено "+loaded+" из "+total+" справочных тем. Это локальный кэш статей, а не переобучение нейросети.",12,muted);
