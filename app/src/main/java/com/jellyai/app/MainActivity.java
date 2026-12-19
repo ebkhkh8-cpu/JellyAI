@@ -3,163 +3,257 @@ package com.jellyai.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
 import android.widget.*;
-import android.text.TextUtils;
-import androidx.work.*;
 import org.json.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final String STORE="jelly_chats";
-    private LinearLayout messageList;
-    private ScrollView scroll;
-    private EditText composer;
-    private TextView titleView;
+    private static final int PICK_IMAGE=401;
     private JSONArray chats;
     private String currentId;
     private boolean light=false;
-    private int bg, surface, bubbleUser, textColor, muted, accent;
+    private int bg,surface,textColor,muted,accent,userBubble;
+    private FrameLayout contentFrame;
+    private LinearLayout messageList;
+    private ScrollView scroll;
+    private EditText composer;
+    private LinearLayout composerBox;
+    private TextView attachmentName;
+    private Uri pendingImage;
 
-    @Override public void onCreate(Bundle state) {
+    @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         loadChats();
         scheduleSync();
         render();
-        if (currentMessages().length()==0) addMessage("assistant","Привет! Я Jelly Sea 🪼\nТеперь у меня есть отдельные чаты и локальная справочная база. Пока я всё ещё экспериментальная модель, но буду постепенно становиться полезнее.");
     }
 
-    private void loadChats() {
+    private void loadChats(){
         String raw=getSharedPreferences(STORE,0).getString("data","");
-        try { chats=raw.isEmpty()?new JSONArray():new JSONArray(raw); } catch(Exception e){ chats=new JSONArray(); }
+        try{chats=raw.isEmpty()?new JSONArray():new JSONArray(raw);}catch(Exception e){chats=new JSONArray();}
         currentId=getSharedPreferences(STORE,0).getString("current","");
-        if(chats.length()==0) createChat(false);
-        if(findChat(currentId)==null) currentId=findChatId(0);
+        if(chats.length()==0)createChat(false);
+        if(findChat(currentId)==null)currentId=findChatId(0);
     }
-    private JSONObject findChat(String id) {
-        for(int i=0;i<chats.length();i++){ JSONObject c=chats.optJSONObject(i); if(c!=null && id.equals(c.optString("id"))) return c; }
+    private JSONObject findChat(String id){
+        for(int i=0;i<chats.length();i++){JSONObject c=chats.optJSONObject(i);if(c!=null&&id.equals(c.optString("id")))return c;}
         return null;
     }
-    private String findChatId(int index){ JSONObject c=chats.optJSONObject(index); return c==null?"":c.optString("id"); }
-    private JSONArray currentMessages(){ JSONObject c=findChat(currentId); return c==null?new JSONArray():c.optJSONArray("messages")==null?new JSONArray():c.optJSONArray("messages"); }
-    private void saveChats(){
-        getSharedPreferences(STORE,0).edit().putString("data",chats.toString()).putString("current",currentId).apply();
+    private String findChatId(int i){JSONObject c=chats.optJSONObject(i);return c==null?"":c.optString("id");}
+    private JSONArray currentMessages(){
+        JSONObject c=findChat(currentId);if(c==null)return new JSONArray();
+        JSONArray a=c.optJSONArray("messages");return a==null?new JSONArray():a;
     }
-    private void createChat(boolean redraw) {
-        try {
-            JSONObject c=new JSONObject(); c.put("id",UUID.randomUUID().toString()); c.put("title","Новый чат"); c.put("messages",new JSONArray());
-            chats.put(c); currentId=c.getString("id"); saveChats();
-        }catch(Exception ignored){}
-        if(redraw) render();
+    private void saveChats(){getSharedPreferences(STORE,0).edit().putString("data",chats.toString()).putString("current",currentId).apply();}
+    private void createChat(boolean redraw){
+        try{JSONObject c=new JSONObject();c.put("id",UUID.randomUUID().toString());c.put("title","Новый чат");c.put("messages",new JSONArray());chats.put(c);currentId=c.getString("id");saveChats();}catch(Exception ignored){}
+        pendingImage=null;if(redraw)render();
     }
-    private void addMessage(String role,String body) {
-        try {
-            JSONObject c=findChat(currentId); if(c==null)return;
-            JSONArray a=c.optJSONArray("messages"); if(a==null){a=new JSONArray();c.put("messages",a);}
-            JSONObject m=new JSONObject();m.put("role",role);m.put("text",body);a.put(m);
-            if("user".equals(role) && "Новый чат".equals(c.optString("title"))) c.put("title",body.length()>28?body.substring(0,28)+"…":body);
-            saveChats(); renderMessages();
+    private void addMessage(String role,String body,String image){
+        try{
+            JSONObject c=findChat(currentId);if(c==null)return;
+            JSONArray a=c.optJSONArray("messages");if(a==null){a=new JSONArray();c.put("messages",a);}
+            JSONObject m=new JSONObject();m.put("role",role);m.put("text",body);if(image!=null)m.put("image",image);a.put(m);
+            if("user".equals(role)&&"Новый чат".equals(c.optString("title"))){
+                String title=body.isEmpty()?"Изображение":body;
+                c.put("title",title.length()>32?title.substring(0,32)+"…":title);
+            }
+            saveChats();render();
         }catch(Exception ignored){}
     }
 
-    private void scheduleSync() {
-        Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
-        OneTimeWorkRequest once=new OneTimeWorkRequest.Builder(KnowledgeSyncWorker.class).setConstraints(constraints).build();
+    private void scheduleSync(){
+        Constraints c=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        OneTimeWorkRequest once=new OneTimeWorkRequest.Builder(KnowledgeSyncWorker.class).setConstraints(c).build();
         WorkManager.getInstance(this).enqueueUniqueWork("jelly_first_knowledge_sync",ExistingWorkPolicy.KEEP,once);
-        PeriodicWorkRequest periodic=new PeriodicWorkRequest.Builder(KnowledgeSyncWorker.class,12,TimeUnit.HOURS).setConstraints(constraints).build();
+        PeriodicWorkRequest periodic=new PeriodicWorkRequest.Builder(KnowledgeSyncWorker.class,12,TimeUnit.HOURS).setConstraints(c).build();
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("jelly_wiki_sync",ExistingPeriodicWorkPolicy.KEEP,periodic);
     }
 
     private GradientDrawable shape(int color,int radius){
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
     }
-    private TextView label(String value,int size,int color){
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+    private TextView text(String value,int size,int color){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;
     }
-    private void render() {
-        bg=light?0xfff7f8fc:0xff111318;
-        surface=light?0xffeef0f7:0xff20232b;
-        bubbleUser=light?0xffdce7ff:0xff354b70;
-        textColor=light?0xff191c24:0xfff1f0f7;
-        muted=light?0xff656a78:0xffaeb2c0;
-        accent=light?0xff405d9b:0xffb5c8ff;
+    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    private void palette(){
+        bg=light?0xfffaf9f6:0xff202123;
+        surface=light?0xfff0eee8:0xff2b2d30;
+        textColor=light?0xff262626:0xffececec;
+        muted=light?0xff77746f:0xffa7a7a7;
+        accent=light?0xffc56b45:0xffe6a17f;
+        userBubble=light?0xffe8e4dc:0xff34363a;
+    }
 
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(bg);
-        root.setPadding(16,12,16,10);
-
+    private void render(){
+        palette();
+        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(bg);
+        LinearLayout page=column();page.setPadding(dp(16),dp(8),dp(16),dp(12));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menu=label("☰",25,textColor);menu.setGravity(Gravity.CENTER);menu.setBackground(shape(surface,28));menu.setOnClickListener(v->showChats());
-        header.addView(menu,new LinearLayout.LayoutParams(48,48));
-        LinearLayout heading=new LinearLayout(this);heading.setOrientation(LinearLayout.VERTICAL);heading.setPadding(12,0,0,0);
-        titleView=label("JellyAI",20,textColor);titleView.setTypeface(null,Typeface.BOLD);
-        heading.addView(titleView);
-        TextView sub=label("Jelly Sea (1)  ·  локальная модель",12,muted);heading.addView(sub);
-        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        TextView newChat=label("+",28,textColor);newChat.setGravity(Gravity.CENTER);newChat.setBackground(shape(surface,28));newChat.setOnClickListener(v->createChat(true));
-        header.addView(newChat,new LinearLayout.LayoutParams(44,44));
-        TextView theme=label(light?"☾":"☀",20,textColor);theme.setGravity(Gravity.CENTER);theme.setOnClickListener(v->{light=!light;render();});
-        header.addView(theme,new LinearLayout.LayoutParams(42,44));
-        root.addView(header);
+        TextView menu=text("☰",25,textColor);menu.setGravity(Gravity.CENTER);menu.setBackground(shape(surface,24));
+        menu.setOnClickListener(v->showChats());
+        header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
+        TextView brand=text("JellyAI",19,textColor);brand.setTypeface(null,Typeface.BOLD);brand.setPadding(dp(14),0,0,0);
+        header.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));
+        TextView fresh=text("+",29,textColor);fresh.setGravity(Gravity.CENTER);fresh.setBackground(shape(surface,24));fresh.setOnClickListener(v->createChat(true));
+        header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        TextView theme=text(light?"☾":"☼",21,textColor);theme.setGravity(Gravity.CENTER);theme.setOnClickListener(v->{light=!light;render();});
+        header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
+        page.addView(header,new LinearLayout.LayoutParams(-1,dp(50)));
 
-        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setPadding(0,14,0,12);
-        messageList=new LinearLayout(this);messageList.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(messageList);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-
-        LinearLayout composerRow=new LinearLayout(this);composerRow.setGravity(Gravity.CENTER_VERTICAL);composerRow.setPadding(12,5,5,5);composerRow.setBackground(shape(surface,28));
-        composer=new EditText(this);composer.setSingleLine(false);composer.setMaxLines(4);composer.setTextColor(textColor);composer.setHintTextColor(muted);
-        composer.setHint("Спроси Jelly Sea…");composer.setTextSize(16);composer.setBackgroundColor(Color.TRANSPARENT);composer.setPadding(8,9,8,9);
-        composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        composer.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
-        composerRow.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        TextView send=label("↑",24,0xffffffff);send.setGravity(Gravity.CENTER);send.setTypeface(null,Typeface.BOLD);send.setBackground(shape(light?0xff405d9b:0xff526fae,24));
-        send.setOnClickListener(v->sendMessage());composerRow.addView(send,new LinearLayout.LayoutParams(44,44));
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(0,8,0,2);root.addView(composerRow,cp);
+        contentFrame=new FrameLayout(this);
+        page.addView(contentFrame,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
+
+        if(currentMessages().length()==0)showWelcome();
+        else showConversation();
+    }
+
+    private void showWelcome(){
+        LinearLayout welcome=column();welcome.setGravity(Gravity.CENTER);
+        TextView title=text("С чего начнём?",27,textColor);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        TextView subtitle=text("Спроси что-нибудь или прикрепи изображение",14,muted);subtitle.setGravity(Gravity.CENTER);
+        welcome.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(10);welcome.addView(subtitle,sp);
+        LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-1);wp.gravity=Gravity.CENTER;
+        contentFrame.addView(welcome,wp);
+        composerBox=buildComposer();
+        FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);
+        cp.leftMargin=dp(4);cp.rightMargin=dp(4);cp.topMargin=dp(118);
+        contentFrame.addView(composerBox,cp);
+    }
+
+    private void showConversation(){
+        LinearLayout area=column();
+        scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setPadding(dp(2),dp(8),dp(2),dp(12));
+        messageList=column();scroll.addView(messageList);
+        area.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        composerBox=buildComposer();
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(dp(2),dp(8),dp(2),dp(2));area.addView(composerBox,cp);
+        contentFrame.addView(area,new FrameLayout.LayoutParams(-1,-1));
         renderMessages();
+    }
+
+    private LinearLayout buildComposer(){
+        LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));outer.setBackground(shape(surface,27));
+        if(pendingImage!=null){
+            LinearLayout preview=new LinearLayout(this);preview.setGravity(Gravity.CENTER_VERTICAL);
+            TextView p=text("▧  Изображение прикреплено",13,accent);preview.addView(p,new LinearLayout.LayoutParams(0,-2,1));
+            TextView remove=text("✕",18,muted);remove.setOnClickListener(v->{pendingImage=null;render();});preview.addView(remove);
+            outer.addView(preview);
+        }
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView plus=text("+",27,textColor);plus.setGravity(Gravity.CENTER);plus.setOnClickListener(v->pickImage());
+        row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
+        composer=new EditText(this);composer.setTextColor(textColor);composer.setHintTextColor(muted);composer.setHint("Написать JellyAI…");
+        composer.setTextSize(16);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
+        composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
+        row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
+        TextView send=text("↑",24,Color.WHITE);send.setGravity(Gravity.CENTER);send.setTypeface(null,Typeface.BOLD);send.setBackground(shape(accent,24));send.setOnClickListener(v->sendMessage());
+        row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        outer.addView(row);
+        return outer;
     }
 
     private void renderMessages(){
         if(messageList==null)return;
-        messageList.removeAllViews();
-        JSONArray a=currentMessages();
+        messageList.removeAllViews();JSONArray a=currentMessages();
         for(int i=0;i<a.length();i++){
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
             boolean user="user".equals(m.optString("role"));
-            LinearLayout row=new LinearLayout(this);row.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
-            TextView bubble=label(m.optString("text"),16,textColor);bubble.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.80f));
-            bubble.setPadding(16,12,16,12);bubble.setBackground(shape(user?bubbleUser:surface,22));
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?42:0,5,user?0:42,5);
-            row.addView(bubble,bp);messageList.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            LinearLayout line=new LinearLayout(this);line.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
+            LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:bg,20));
+            String image=m.optString("image","");
+            if(!image.isEmpty()){
+                try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(220),dp(170)));}catch(Exception ignored){}
+            }
+            String body=m.optString("text","");if(!body.isEmpty()){TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);}
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
+            line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
 
+    private void pickImage(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(intent,PICK_IMAGE);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            pendingImage=data.getData();
+            try{getContentResolver().takePersistableUriPermission(pendingImage,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+            render();
+        }
+    }
+
     private void sendMessage(){
         if(composer==null)return;
-        String q=composer.getText().toString().trim();if(q.isEmpty())return;
-        composer.setText("");addMessage("user",q);
-        String answer=new JellySeaModel(this).reply(q);
-        addMessage("assistant",answer);
+        String q=composer.getText().toString().trim();String image=pendingImage==null?null:pendingImage.toString();
+        if(q.isEmpty()&&image==null)return;
+        pendingImage=null;addMessage("user",q,image);
+        String answer;
+        if(image!=null)answer="Изображение прикреплено к сообщению. Пока Jelly Sea (1) не умеет распознавать содержимое картинок — для этого нужна отдельная модель компьютерного зрения.";
+        else answer=new JellySeaModel(this).reply(q);
+        addMessage("assistant",answer,null);
     }
 
     private void showChats(){
-        ArrayList<String> names=new ArrayList<>();ArrayList<String> ids=new ArrayList<>();
-        for(int i=chats.length()-1;i>=0;i--){JSONObject c=chats.optJSONObject(i);if(c!=null){names.add(c.optString("title","Чат"));ids.add(c.optString("id"));}}
-        String[] items=names.toArray(new String[0]);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Твои чаты")
-            .setItems(items,(d,which)->{currentId=ids.get(which);saveChats();render();})
-            .setNeutralButton("Новый чат",(d,w)->createChat(true))
-            .setPositiveButton("Закрыть",null).create();
-        dialog.show();
+        palette();
+        LinearLayout panel=column();panel.setPadding(dp(18),dp(16),dp(18),dp(12));panel.setBackgroundColor(bg);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading=text("История чатов",22,textColor);heading.setTypeface(null,Typeface.BOLD);
+        top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=text("✕",22,muted);close.setOnClickListener(v->{});
+        top.addView(close);panel.addView(top);
+        Button create=new Button(this);create.setText("+  Новый чат");create.setAllCaps(false);create.setTextColor(textColor);create.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));
+        create.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();createChat(true);});
+        panel.addView(create,new LinearLayout.LayoutParams(-1,dp(52)));
+        ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,dp(8),0,0);
+        for(int i=chats.length()-1;i>=0;i--){
+            JSONObject c=chats.optJSONObject(i);if(c==null)continue;
+            String id=c.optString("id");String name=c.optString("title","Новый чат");
+            LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(12),dp(10),dp(12));item.setBackground(shape(id.equals(currentId)?surface:bg,16));
+            TextView nameView=text(name,15,textColor);item.addView(nameView,new LinearLayout.LayoutParams(0,-2,1));
+            TextView more=text("⋮",22,muted);more.setPadding(dp(10),0,dp(4),0);
+            more.setOnClickListener(v->new AlertDialog.Builder(this).setItems(new String[]{"Переименовать","Удалить"},(d,w)->{
+                if(w==0)renameChat(id,name);else deleteChat(id);
+            }).show());
+            item.addView(more);
+            item.setOnClickListener(v->{currentId=id;saveChats();((AlertDialog)v.getTag()).dismiss();render();});
+            list.addView(item,new LinearLayout.LayoutParams(-1,-2));
+        }
+        listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
+        Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.88),-1);w.setGravity(Gravity.LEFT);}
+        create.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
+        for(int i=0;i<list.getChildCount();i++){View child=list.getChildAt(i);if(child instanceof LinearLayout)child.setTag(dialog);}
+    }
+
+    private void renameChat(String id,String old){
+        EditText input=new EditText(this);input.setText(old);
+        new AlertDialog.Builder(this).setTitle("Название чата").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+            JSONObject c=findChat(id);if(c!=null){c.put("title",input.getText().toString().trim().isEmpty()?"Новый чат":input.getText().toString().trim());saveChats();showChats();}
+        }).show();
+    }
+    private void deleteChat(String id){
+        JSONArray next=new JSONArray();for(int i=0;i<chats.length();i++){JSONObject c=chats.optJSONObject(i);if(c!=null&&!id.equals(c.optString("id")))next.put(c);}
+        chats=next;if(chats.length()==0)createChat(false);else if(id.equals(currentId))currentId=findChatId(0);saveChats();render();showChats();
     }
 }
