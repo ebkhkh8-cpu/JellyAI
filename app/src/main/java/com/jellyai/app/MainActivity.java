@@ -52,12 +52,13 @@ public class MainActivity extends Activity {
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady=false;
+    private boolean imageAnalyzing=false;
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         loadChats();
-        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru","RU"));ttsReady=true;}});
+        tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru","RU"));ttsReady=true;selectPreferredRussianVoice();}});
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         scheduleSync();
         render();
@@ -105,6 +106,23 @@ public class MainActivity extends Activity {
         WorkManager.getInstance(this).enqueueUniquePeriodicWork("jelly_wiki_sync",ExistingPeriodicWorkPolicy.KEEP,periodic);
     }
 
+
+    private View iconButton(String name,int color,int size,Runnable action){IconView v=new IconView(name,color);v.setBackground(shape(surface,24));v.setOnClickListener(x->action.run());v.setContentDescription(name);return v;}
+    private class IconView extends View{
+        final String name;final android.graphics.Paint p=new android.graphics.Paint(3);
+        IconView(String n,int color){super(MainActivity.this);name=n;p.setColor(color);p.setStrokeWidth(dp(2));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStyle(android.graphics.Paint.Style.STROKE);}
+        @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);c.scale(dp(1),dp(1));
+            switch(name){
+            case "menu":c.drawLine(-8,-6,8,-6,p);c.drawLine(-8,0,8,0,p);c.drawLine(-8,6,8,6,p);break;
+            case "plus":c.drawLine(-7,0,7,0,p);c.drawLine(0,-7,0,7,p);break;
+            case "moon":c.drawArc(-8,-8,8,8,-60,240,false,p);break;
+            case "sun":c.drawCircle(0,0,5,p);for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine((float)Math.cos(a)*8,(float)Math.sin(a)*8,(float)Math.cos(a)*11,(float)Math.sin(a)*11,p);}break;
+            case "image":c.drawRoundRect(-9,-7,9,7,2,2,p);c.drawCircle(-3,-2,1.5f,p);c.drawLine(-7,5,-1,-1,p);c.drawLine(-1,-1,3,3,p);c.drawLine(3,3,7,-2,p);break;
+            case "mic":c.drawRoundRect(-4,-9,4,4,4,4,p);c.drawArc(-8,-5,8,9,0,180,false,p);c.drawLine(0,9,0,12,p);c.drawLine(-4,12,4,12,p);break;
+            case "send":c.drawLine(-9,0,8,0,p);c.drawLine(2,-6,8,0,p);c.drawLine(2,6,8,0,p);break;
+            }c.restore();}
+    }
+
     private GradientDrawable shape(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;
     }
@@ -130,14 +148,11 @@ public class MainActivity extends Activity {
         LinearLayout page=column();page.setPadding(dp(16),dp(24),dp(16),dp(18));
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());androidx.core.graphics.Insets ime=insets.getInsets(WindowInsetsCompat.Type.ime());page.setPadding(dp(16),bars.top+dp(10),dp(16),Math.max(bars.bottom,ime.bottom)+dp(12));return insets;});
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menu=text("☰",25,textColor);menu.setGravity(Gravity.CENTER);menu.setBackground(shape(surface,24));
-        menu.setOnClickListener(v->showChats());
+        View menu=iconButton("menu",textColor,46,()->showChats());
         header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
         View headerSpacer=new View(this);header.addView(headerSpacer,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView fresh=text("+",29,textColor);fresh.setGravity(Gravity.CENTER);fresh.setBackground(shape(surface,24));fresh.setOnClickListener(v->createChat(true));
-        header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView theme=text(light?"☾":"☼",21,textColor);theme.setGravity(Gravity.CENTER);theme.setOnClickListener(v->{light=!light;render();});
-        header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
+        View fresh=iconButton("plus",textColor,44,()->createChat(true));header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        View theme=iconButton(light?"moon":"sun",textColor,42,()->{light=!light;render();});header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
         page.addView(header,new LinearLayout.LayoutParams(-1,dp(50)));
 
         contentFrame=new FrameLayout(this);
@@ -182,17 +197,14 @@ public class MainActivity extends Activity {
             outer.addView(preview);
         }
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView plus=text("+",27,textColor);plus.setGravity(Gravity.CENTER);plus.setOnClickListener(v->pickImage());
-        row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
+        View plus=iconButton("image",muted,40,()->pickImage());row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
         composer=new EditText(this);composer.setTextColor(textColor);composer.setHintTextColor(muted);composer.setHint("Написать JellyAI…");
         composer.setTextSize(16);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
         row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        TextView mic=text("🎙",18,textColor);mic.setGravity(Gravity.CENTER);mic.setOnClickListener(v->startVoiceInput());
-        row.addView(mic,new LinearLayout.LayoutParams(dp(38),dp(42)));
-        TextView send=text("↑",24,Color.WHITE);send.setGravity(Gravity.CENTER);send.setTypeface(null,Typeface.BOLD);send.setBackground(shape(accent,24));send.setOnClickListener(v->sendMessage());
-        row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        View mic=iconButton("mic",textColor,38,()->startVoiceInput());row.addView(mic,new LinearLayout.LayoutParams(dp(38),dp(42)));
+        View send=iconButton("send",Color.WHITE,42,()->sendMessage());send.setBackground(shape(accent,24));row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
         outer.addView(row);
         return outer;
     }
@@ -213,6 +225,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
+        if(imageAnalyzing){TextView status=text("Анализ изображения…",13,muted);status.setAlpha(0.68f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));}
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
 
@@ -237,7 +250,7 @@ public class MainActivity extends Activity {
         if(q.isEmpty()&&image==null)return;
         pendingImage=null;addMessage("user",q,image);
         String answer;
-        if(image!=null){analyzeImage(Uri.parse(image));return;}
+        if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
         answer=new JellySeaModel(this).reply(q);
         addMessage("assistant",answer,null);speak(answer);
     }
@@ -255,6 +268,7 @@ public class MainActivity extends Activity {
         panel.addView(create,new LinearLayout.LayoutParams(-1,dp(52)));
         Button backup=new Button(this);backup.setText("Сохранить память в файл");backup.setAllCaps(false);backup.setTextColor(textColor);backup.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));backup.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();exportMemory();});panel.addView(backup,new LinearLayout.LayoutParams(-1,dp(48)));
         Button restore=new Button(this);restore.setText("Восстановить память из файла");restore.setAllCaps(false);restore.setTextColor(textColor);restore.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));restore.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();importMemory();});panel.addView(restore,new LinearLayout.LayoutParams(-1,dp(48)));
+        Button settings=new Button(this);settings.setText("Настройки и модели");settings.setAllCaps(false);settings.setTextColor(textColor);settings.setBackgroundTintList(android.content.res.ColorStateList.valueOf(surface));settings.setOnClickListener(v->{((AlertDialog)v.getTag()).dismiss();showSettings();});panel.addView(settings,new LinearLayout.LayoutParams(-1,dp(48)));
         ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,dp(8),0,0);
         for(int i=chats.length()-1;i>=0;i--){
             JSONObject c=chats.optJSONObject(i);if(c==null)continue;
@@ -272,7 +286,7 @@ public class MainActivity extends Activity {
         listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
         Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.88),-1);w.setGravity(Gravity.LEFT);}
-        create.setTag(dialog);backup.setTag(dialog);restore.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
+        create.setTag(dialog);backup.setTag(dialog);restore.setTag(dialog);settings.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
         for(int i=0;i<list.getChildCount();i++){View child=list.getChildAt(i);if(child instanceof LinearLayout)child.setTag(dialog);}
     }
 
@@ -322,8 +336,25 @@ public class MainActivity extends Activity {
     }
 
     private void speak(String value){
-        if(ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
+        if(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false)&&ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
     }
+    private void selectPreferredRussianVoice(){
+        if(tts==null)return;String saved=getSharedPreferences("jelly_settings",0).getString("tts_voice","");
+        try{for(android.speech.tts.Voice v:tts.getVoices())if("ru".equals(v.getLocale().getLanguage())&&!saved.isEmpty()&&saved.equals(v.getName())){tts.setVoice(v);return;}
+        for(android.speech.tts.Voice v:tts.getVoices()){String n=v.getName().toLowerCase(Locale.ROOT);if("ru".equals(v.getLocale().getLanguage())&&(n.contains("male")||n.contains("man")||n.contains("муж"))){tts.setVoice(v);return;}}}catch(Exception ignored){}
+    }
+    private void showSettings(){
+        LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
+        Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
+        Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
+        new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",null).show();
+    }
+    private void showVoicePicker(){
+        if(!ttsReady){Toast.makeText(this,"Голосовой движок ещё запускается",Toast.LENGTH_SHORT).show();return;}ArrayList<android.speech.tts.Voice> vs=new ArrayList<>();ArrayList<String> ns=new ArrayList<>();
+        try{for(android.speech.tts.Voice v:tts.getVoices())if("ru".equals(v.getLocale().getLanguage())){vs.add(v);ns.add(v.getName());}}catch(Exception ignored){}
+        if(vs.isEmpty()){Toast.makeText(this,"Русские голоса не найдены",Toast.LENGTH_LONG).show();return;}new AlertDialog.Builder(this).setTitle("Русский голос").setItems(ns.toArray(new String[0]),(d,w)->{try{tts.setVoice(vs.get(w));getSharedPreferences("jelly_settings",0).edit().putString("tts_voice",vs.get(w).getName()).apply();}catch(Exception ignored){}}).show();
+    }
+    private void showModelPicker(){new AlertDialog.Builder(this).setTitle("Модель").setSingleChoiceItems(new String[]{"JellyAI Ocean (1) — локальная","Другие модели — пока не подключены"},0,(d,w)->{if(w==0){getSharedPreferences("jelly_settings",0).edit().putString("model","ocean").apply();d.dismiss();}else Toast.makeText(this,"Для другой модели нужен отдельный ИИ-движок или API. Сейчас его нет в приложении.",Toast.LENGTH_LONG).show();}).setNegativeButton("Закрыть",null).show();}
 
     private String russianLabel(String label){
         String x=label.toLowerCase(Locale.ROOT);
@@ -340,7 +371,6 @@ public class MainActivity extends Activity {
     }
 
     private void analyzeImage(Uri uri){
-        Toast.makeText(this,"Изучаю изображение…",Toast.LENGTH_SHORT).show();
         try{
             InputImage image=InputImage.fromFilePath(this,uri);
             ImageLabeler labeler=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS);
@@ -354,22 +384,19 @@ public class MainActivity extends Activity {
                     found.append(" (").append(Math.round(label.getConfidence()*100)).append("%)");
                 }
                 String answer;
-                if(found.length()==0){
-                    answer="Я пока не смог уверенно определить объекты на этой фотографии. Попробуй другое изображение с более чётким объектом.";
-                }else{
-                    answer="На изображении, похоже, есть: "+found+".\n\nЯ распознал объекты на устройстве. Надписи и смысл мемов могу определить не всегда. Что именно тебе нравится в этой картинке?";
-                }
-                addMessage("assistant",answer,null);
+                if(found.length()==0)answer="Не получилось уверенно распознать объекты на фото. Попробуй изображение, где главный объект хорошо виден.";
+                else{String first=found.toString().split(",")[0].replaceAll(" \\(.*","");answer="Похоже, на фото "+first+". Я могу ошибаться: пока распознаю основные объекты, а не полностью понимаю изображение.";}
+                imageAnalyzing=false;addMessage("assistant",answer,null);
                 speak(answer);
                 labeler.close();
             }).addOnFailureListener(error->{
                 String answer="Не получилось распознать эту картинку. Проверь, что изображение доступно, и попробуй ещё раз.";
-                addMessage("assistant",answer,null);
+                imageAnalyzing=false;addMessage("assistant",answer,null);
                 speak(answer);
                 labeler.close();
             });
         }catch(Exception e){
-            addMessage("assistant","Не удалось открыть изображение. Попробуй прикрепить его ещё раз.",null);
+            imageAnalyzing=false;addMessage("assistant","Не удалось открыть изображение. Попробуй прикрепить его ещё раз.",null);
         }
     }
 
