@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
     private void renameChat(String id,String old){
         EditText input=new EditText(this);input.setText(old);
         new AlertDialog.Builder(this).setTitle("Название чата").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
-            JSONObject c=findChat(id);if(c!=null){c.put("title",input.getText().toString().trim().isEmpty()?"Новый чат":input.getText().toString().trim());saveChats();showChats();}
+            JSONObject c=findChat(id);if(c!=null){try{c.put("title",input.getText().toString().trim().isEmpty()?"Новый чат":input.getText().toString().trim());}catch(Exception ignored){}saveChats();showChats();}
         }).show();
     }
     private void deleteChat(String id){
