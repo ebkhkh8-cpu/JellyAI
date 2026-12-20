@@ -1,0 +1,10 @@
+{
+  "format": "jellyai.mod.v1",
+  "id": "jellyexport",
+  "name": "JellyExport",
+  "version": "1.0.0",
+  "description": "Экспорт кода из JellyCode в отдельный файл с расширением по языку программирования.",
+  "capabilities": [
+    "jcode.export_file"
+  ]
+}
