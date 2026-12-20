@@ -1,12 +1,6 @@
 #!/usr/bin/env python3
-"""Train a small byte-level GRU language model from random initialization.
-
-The target parameter budget grows by 500,000 for each run of the workflow.
-When a previous checkpoint is available, weights are copied into the expanded
-network before additional training. This is an experimental learning artifact,
-not a ChatGPT-quality model.
-"""
-import argparse, json, math, os, random
+"""Train JellyAI Sea byte-GRU on isolated user/assistant examples."""
+import argparse, json, math, os, random, re
 from pathlib import Path
 import torch
 from torch import nn
@@ -25,8 +19,6 @@ def count_params(model):
     return sum(p.numel() for p in model.parameters())
 
 def hidden_for_budget(target):
-    # Parameter count for Embedding(256,256) + one-layer GRU(256,h) + Linear(h,256)
-    # = 65,792 + 1,030*h + 3*h*h (both GRU bias vectors).
     h = max(32, int((-1024 + math.sqrt(1024**2 + 12*(target-65792))) / 6))
     candidates = range(max(16,h-3),h+5)
     return min(candidates, key=lambda x: abs((65792+1030*x+3*x*x)-target))
@@ -52,10 +44,27 @@ def expand_from_checkpoint(model, old_state):
         new["gru.bias_hh_l0"][new_rows].copy_(old_state["gru.bias_hh_l0"][old_rows])
     model.load_state_dict(new)
 
+def load_dialogues(path, max_prompt=96, max_answer=287):
+    raw = Path(path).read_text(encoding="utf-8")
+    pairs = re.findall(r"Пользователь:\\s*(.*?)\\nАссистент:\\s*(.*?)(?=\\nПользователь:|\\Z)", raw, re.S)
+    examples = []
+    for question, answer in pairs:
+        question = " ".join(question.split()).strip()
+        answer = answer.strip()
+        if not question or not answer:
+            continue
+        prefix = ("Пользователь: " + question + "\\nАссистент:").encode("utf-8")[-max_prompt:]
+        answer_bytes = answer.encode("utf-8")[:max_answer]
+        if len(answer_bytes) >= 2:
+            examples.append((prefix, answer_bytes))
+    if not examples:
+        raise RuntimeError("No user/assistant dialogue pairs were parsed from corpus")
+    return examples
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--target-params",type=int,required=True)
-    ap.add_argument("--steps",type=int,default=120)
+    ap.add_argument("--steps",type=int,default=300)
     ap.add_argument("--seed",type=int,default=1337)
     ap.add_argument("--corpus",default="training/sea_corpus.txt")
     ap.add_argument("--output",default="training/output/sea_model_latest.pt")
@@ -63,13 +72,12 @@ def main():
     args=ap.parse_args()
     random.seed(args.seed); torch.manual_seed(args.seed)
     torch.set_num_threads(max(1,min(4,os.cpu_count() or 1)))
-    text=Path(args.corpus).read_text(encoding="utf-8")
-    data=torch.tensor(list(text.encode("utf-8")),dtype=torch.long)
-    if len(data)<512: raise RuntimeError("Training corpus is too small")
+    examples=load_dialogues(args.corpus)
     hidden=hidden_for_budget(args.target_params)
     model=SeaGRU(hidden)
     actual=count_params(model)
-    print(f"Target budget: {args.target_params:,}; actual parameters: {actual:,}; hidden={hidden}")
+    print(f"Target budget: {args.target_params:,}; actual parameters: {actual:,}; hidden={hidden}",flush=True)
+    print(f"Parsed isolated dialogue pairs: {len(examples)}",flush=True)
     if actual>args.target_params*1.01:
         raise RuntimeError("Model exceeds requested parameter budget")
     resume=Path(args.resume)
@@ -79,57 +87,67 @@ def main():
         if previous_params and previous_params <= args.target_params:
             old_state=previous.get("model",previous)
             expand_from_checkpoint(model,old_state)
-            print("Expanded previous checkpoint:",previous_params)
+            print("Expanded previous checkpoint:",previous_params,flush=True)
         else:
-            print("Ignoring stale checkpoint larger than this release budget; initializing Sea from scratch.")
-    optimizer=torch.optim.AdamW(model.parameters(),lr=0.001)
+            print("Ignoring stale checkpoint; initializing Sea from scratch.",flush=True)
+
+    optimizer=torch.optim.AdamW(model.parameters(),lr=0.00035,weight_decay=0.01)
     model.train()
-    seq=96; batch=12
+    max_len=384
+    batch=8
     for step in range(args.steps):
-        starts=torch.randint(0,len(data)-seq-1,(batch,))
-        x=torch.stack([data[i:i+seq] for i in starts])
-        y=torch.stack([data[i+1:i+seq+1] for i in starts])
+        chosen=[random.choice(examples) for _ in range(batch)]
+        x=torch.zeros((batch,max_len-1),dtype=torch.long)
+        y=torch.zeros((batch,max_len-1),dtype=torch.long)
+        mask=torch.zeros((batch,max_len-1),dtype=torch.bool)
+        for row,(prefix,answer) in enumerate(chosen):
+            sequence=prefix+answer
+            sequence=sequence[:max_len]
+            if len(sequence)<2: continue
+            n=len(sequence)-1
+            x[row,:n]=torch.tensor(list(sequence[:-1]),dtype=torch.long)
+            y[row,:n]=torch.tensor(list(sequence[1:]),dtype=torch.long)
+            first=max(0,len(prefix)-1)
+            mask[row,first:n]=True
         optimizer.zero_grad(set_to_none=True)
         logits=model(x)
-        loss=nn.functional.cross_entropy(logits.reshape(-1,256),y.reshape(-1))
+        losses=nn.functional.cross_entropy(logits.reshape(-1,256),y.reshape(-1),reduction="none").view(batch,-1)
+        loss=(losses*mask.float()).sum()/mask.sum().clamp_min(1)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
         optimizer.step()
-        if (step+1)%20==0 or step==0:
-            print(f"step {step+1}/{args.steps} loss={loss.item():.4f}",flush=True)
+        if (step+1)%25==0 or step==0:
+            print(f"step {step+1}/{args.steps} response_loss={loss.item():.4f}",flush=True)
+
     model.eval()
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
-    bundle={"format":"jellyai-sea-byte-gru-v1","parameters":actual,"hidden_size":hidden,
-            "vocab_size":256,"context_length":seq,"model":model.state_dict(),
-            "training_steps":args.steps,"seed":args.seed,
-            "note":"Experimental from-scratch byte-level GRU. Bundled weights; Exports a one-token recurrent ONNX interface for Android inference."}
+    bundle={"format":"jellyai-sea-byte-gru-v2","parameters":actual,"hidden_size":hidden,
+            "vocab_size":256,"context_length":96,"model":model.state_dict(),
+            "training_steps":args.steps,"dialogue_examples":len(examples),"seed":args.seed,
+            "note":"Experimental byte-level GRU trained with loss masked to assistant responses. Not a ChatGPT-scale model."}
     torch.save(bundle,out)
     meta={k:v for k,v in bundle.items() if k!="model"}
     Path(str(out)+".json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
-    print("Saved:",out,"size:",out.stat().st_size,"bytes")
-    onnx_path = out.with_suffix(".onnx")
+    print("Saved:",out,"size:",out.stat().st_size,"bytes",flush=True)
+    onnx_path=out.with_suffix(".onnx")
     class SeaStep(nn.Module):
-        def __init__(self, base):
+        def __init__(self,base):
             super().__init__()
-            self.embedding = base.embedding
-            self.gru = base.gru
-            self.head = base.head
-        def forward(self, token, hidden_state):
-            embedded = self.embedding(token)
-            output, next_hidden = self.gru(embedded, hidden_state)
-            logits = self.head(output[:, -1, :])
-            return logits, next_hidden
+            self.embedding=base.embedding
+            self.gru=base.gru
+            self.head=base.head
+        def forward(self,token,hidden_state):
+            embedded=self.embedding(token)
+            output,next_hidden=self.gru(embedded,hidden_state)
+            return self.head(output[:,-1,:]),next_hidden
+    step_model=SeaStep(model).eval()
+    example_token=torch.randint(0,256,(1,1),dtype=torch.long)
+    example_hidden=torch.zeros(1,1,hidden,dtype=torch.float32)
+    torch.onnx.export(step_model,(example_token,example_hidden),str(onnx_path),
+        input_names=["token","hidden"],output_names=["logits","hidden_out"],
+        opset_version=17,dynamo=False)
+    print("Recurrent ONNX exported:",onnx_path,"size:",onnx_path.stat().st_size,"bytes",flush=True)
+    print("TRAINING_COMPLETE",flush=True)
 
-    step_model = SeaStep(model).eval()
-    example_token = torch.randint(0, 256, (1, 1), dtype=torch.long)
-    example_hidden = torch.zeros(1, 1, hidden, dtype=torch.float32)
-    torch.onnx.export(
-        step_model, (example_token, example_hidden), str(onnx_path),
-        input_names=["token", "hidden"],
-        output_names=["logits", "hidden_out"],
-        opset_version=17, dynamo=False
-    )
-    print("Recurrent ONNX exported:", onnx_path, "size:", onnx_path.stat().st_size, "bytes")
-    print("TRAINING_COMPLETE")
-
-if __name__=="__main__": main()
+if __name__=="__main__":
+    main()
