@@ -64,7 +64,7 @@ def main():
     import numpy as np
     import torch
     from tokenizers import ByteLevelBPETokenizer
-    from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
+    from transformers import GPT2Config, GPT2LMHeadModel, GPT2TokenizerFast
     if not torch.cuda.is_available():
         raise RuntimeError("GPU не обнаружен. В Colab выбери Среда выполнения → Сменить среду выполнения → T4 GPU.")
     log(f"GPU: {torch.cuda.get_device_name(0)}")
@@ -77,12 +77,11 @@ def main():
         bpe.train(files=[str(corpus)], vocab_size=50257, min_frequency=2,
                   special_tokens=["<|endoftext|>"])
         bpe.save_model(str(tok_dir))
-        tokenizer = PreTrainedTokenizerFast(
-            tokenizer_file=None, vocab_file=str(tok_dir/"vocab.json"),
-            merges_file=str(tok_dir/"merges.txt"),
+        tokenizer = GPT2TokenizerFast(
+            vocab_file=str(tok_dir/"vocab.json"), merges_file=str(tok_dir/"merges.txt"),
             bos_token="<|endoftext|>", eos_token="<|endoftext|>", unk_token="<|endoftext|>")
         tokenizer.save_pretrained(tok_dir)
-    tokenizer = PreTrainedTokenizerFast.from_pretrained(tok_dir)
+    tokenizer = GPT2TokenizerFast.from_pretrained(tok_dir)
     tokenizer.model_max_length = args.seq_len
     ids_file = out / "tokens.bin"
     if not ids_file.exists() or ids_file.stat().st_size < 1_000_000:
