@@ -12,110 +12,13 @@ public class JellySeaModel {
     private final SharedPreferences prefs;
     public JellySeaModel(Context c){prefs=c.getSharedPreferences("jelly_knowledge",Context.MODE_PRIVATE);}
 
-    public String reply(String input){return reply(input,"sea2");}
+    /**
+     * Legacy rule-based replies are intentionally disabled.
+     * Normal chat responses must come from JellySeaTextGenerator.
+     */
+    public String reply(String input){return null;}
 
-    public String reply(String input,String modelId){
-        String original=input==null?"":input.trim(),q=norm(original);
-        if(q.isEmpty())return "Напиши, что у тебя на уме. Я попробую помочь.";
-        boolean en=isEnglishInput(original);
-        if(has(q,"попкорн","popcorn"))return popcorn(en);
-        String cooking=recipeReply(original,q,en);
-        if(cooking!=null){prefs.edit().putString("last_answer",cooking).apply();return cooking;}
-        Double n=calc(q);if(n!=null)return en?"The result is "+fmt(n)+".":"Получилось: "+fmt(n)+".";
-        if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return en?"Hi! What would you like help with?":"Привет! Что хочешь узнать?";
-        if(identityIntent(q)||has(q,"как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности","who are you","what are you")){
-            String label="dialog_beta".equals(modelId)?"JellyAI Sea 1.0":("sea2".equals(modelId)?"JellyAI Sea 2.0":("ocean1".equals(modelId)?"JellyAI Ocean (1)":"Jelly Sea (1)"));
-            return "Я "+label+" — экспериментальный помощник JellyAI. Могу отвечать на вопросы, помогать с простыми задачами и искать справочную информацию, когда не знаю ответа. Мои возможности зависят от подключённых компонентов, поэтому я пока не языковая модель уровня Claude.";
-        }
-        if(has(q,"как дела","как ты","как поживаешь"))return en?"I'm ready to help. What are you working on?":"Готова помочь. Что обсудим?";
-        if(has(q,"спасибо","благодарю","thanks","thank you"))return en?"You're welcome!":"Всегда пожалуйста!";
-        String poem=poemReply(q);
-        if(poem!=null){prefs.edit().putString("last_answer",poem).apply();return poem;}
-        if(isCzech(q)){prefs.edit().putString("pending_topic","czech").apply();return czech();}
-        if(generic(q)){
-            String pending=prefs.getString("pending_topic","");
-            if("czech".equals(pending))return czech();
-            String last=prefs.getString("last_answer","");
-            return last.isEmpty()?"Давай! Могу начать с интересного факта: у осьминога три сердца, а кровь у него голубоватая. Хочешь ещё факт или выберем тему?":"Конечно. Мы до этого говорили вот о чём:\n\n"+last;
-        }
-        String quick=quick(q);if(quick!=null){prefs.edit().putString("last_answer",quick).apply();return quick;}
-        String topic=topic(q);
-        if(topic!=null){
-            prefs.edit().putString("pending_topic",topic).apply();
-            String art=prefs.getString("wiki_"+topic,"");
-            if(!art.isEmpty()&&!english(art)){String ans="Вот что удалось найти про "+name(topic)+":\n\n"+art;prefs.edit().putString("last_answer",ans).apply();return ans;}
-            if("space".equals(topic))return "Космос — огромное пространство за пределами Земли. В нём находятся звёзды, планеты, галактики, туманности и многое другое. Самая интересная часть — то, что мы до сих пор не знаем, насколько велика Вселенная.";
-            if("ai".equals(topic))return "Искусственный интеллект — программы, которые умеют выполнять задачи вроде анализа текста, распознавания изображений и поиска закономерностей. Современные языковые модели учатся находить связи в огромных объёмах текстов и генерировать ответы.";
-        }
-        if(isQuestion(q)||has(q,"расскажи","объясни","найди","кто такой","кто такая"))return null;
-        return "Пока не уверена, что правильно поняла тебя. Можешь чуть подробнее объяснить, что имеешь в виду?";
-    }
-
-    private String poemReply(String q){
-        if(has(q,"маяковск")&&(has(q,"стих","стихотвор","прочитай","почитай","любой","прочесть")||q.contains("маяковский")))
-            return mayakovsky();
-        if(has(q,"придумай стих","сочини стих","напиши стих","создай стих","стихотворение про","стих про")){
-            String subject="мечту";
-            if(has(q,"космос","звезд","планет"))subject="космос";
-            else if(has(q,"море","океан","волны"))subject="море";
-            else if(has(q,"дружб","друг"))subject="дружбу";
-            else if(has(q,"ноч","луна"))subject="ночь";
-            else if(has(q,"дожд"))subject="дождь";
-            else if(has(q,"любов"))subject="добро";
-            else if(has(q,"собак","пёс","пес"))subject="собаку";
-            else if(has(q,"кот","кош"))subject="кота";
-            else if(has(q,"город"))subject="город";
-            else if(has(q,"мими"))subject="Мими";
-            return originalPoem(subject);
-        }
-        return null;
-    }
-    private String mayakovsky(){
-        return "Владимир Маяковский — «Послушайте!» (1914)\n\n"+
-        "Послушайте!\n"+
-        "Ведь, если звезды зажигают —\n"+
-        "значит — это кому-нибудь нужно?\n"+
-        "Значит — кто-то хочет, чтобы они были?\n"+
-        "Значит — кто-то называет эти плевочки жемчужиной?\n\n"+
-        "И, надрываясь\n"+
-        "в метелях полуденной пыли,\n"+
-        "врывается к богу,\n"+
-        "боится, что опоздал,\n"+
-        "плачет,\n"+
-        "целует ему жилистую руку,\n"+
-        "просит —\n"+
-        "чтоб обязательно была звезда! —\n"+
-        "клянется —\n"+
-        "не перенесет эту беззвездную муку!\n\n"+
-        "А после\n"+
-        "ходит тревожный,\n"+
-        "но спокойный наружно.\n"+
-        "Говорит кому-то:\n"+
-        "«Ведь теперь тебе ничего?\n"+
-        "Не страшно?\n"+
-        "Да?!»\n\n"+
-        "Послушайте!\n"+
-        "Ведь, если звезды\n"+
-        "зажигают —\n"+
-        "значит — это кому-нибудь нужно?\n"+
-        "Значит — это необходимо,\n"+
-        "чтобы каждый вечер\n"+
-        "над крышами\n"+
-        "загоралась хоть одна звезда?!\n\n"+
-        "Сейчас прочитаю его вслух.";
-    }
-    private String originalPoem(String subject){
-        return "Вот небольшой оригинальный стих про "+subject+":\n\n"+
-        "Пускай "+subject+" шумит за окном,\n"+
-        "А мысли рисуют далёкий маршрут.\n"+
-        "И даже обычный, негромкий момент\n"+
-        "Вдруг станет началом больших перемен.\n\n"+
-        "Не бойся мечтать и искать свой ответ —\n"+
-        "У каждой дороги найдётся рассвет.\n"+
-        "И пусть впереди неизвестный простор,\n"+
-        "Ты сам выбираешь следующий шаг.\n\n"+
-        "Это мой собственный текст, не цитата.";
-    }
+    public String reply(String input,String modelId){return null;}
 
     public boolean needsOnlineSearch(String input){
         String q=norm(input);
