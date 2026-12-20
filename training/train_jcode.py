@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Train JellyCode from scratch. No pretrained weights are downloaded."""
+import os, sys, time, json, argparse, random
+from pathlib import Path
+
+def log(msg):
+    print(msg, flush=True)
+
+def prepare_corpus(out_dir: Path, max_mb: int):
+    corpus = out_dir / "jcode-corpus.txt"
+    if corpus.exists() and corpus.stat().st_size > 1_000_000:
+        log(f"Использую готовый корпус: {corpus.stat().st_size/1024/1024:.1f} MB")
+        return corpus
+    from datasets import load_dataset
+    candidates = ["bigcode/the-stack-smol", "codeparrot/github-code"]
+    ds = None
+    last = None
+    for name in candidates:
+        try:
+            log(f"Подключаю открытый датасет: {name}")
+            ds = load_dataset(name, split="train", streaming=True)
+            log(f"Датасет подключён: {name}")
+            break
+        except Exception as e:
+            last = e
+            log(f"Не удалось подключить {name}: {type(e).__name__}: {e}")
+    if ds is None:
+        raise RuntimeError(f"Не удалось открыть ни один датасет. Последняя ошибка: {last}")
+    allowed = ("python", "java", "javascript", "typescript", "c++", "cpp", "c")
+    written = 0
+    count = 0
+    with corpus.open("w", encoding="utf-8") as f:
+        for row in ds:
+            lang = str(row.get("lang", row.get("language", ""))).lower()
+            if lang and not any(x in lang for x in allowed):
+                continue
+            code = row.get("content", row.get("code", row.get("text", "")))
+            if not isinstance(code, str) or len(code.strip()) < 80:
+                continue
+            code = code.replace("\x00", "")[:12000]
+            f.write(code.replace("\r", "") + "\n\n")
+            written += len(code.encode("utf-8"))
+            count += 1
+            if count % 500 == 0:
+                log(f"Корпус: {count} примеров, {written/1024/1024:.1f}/{max_mb} MB")
+            if written >= max_mb * 1024 * 1024:
+                break
+    if written < 1_000_000:
+        raise RuntimeError(f"Слишком мало кода в датасете: {written} bytes")
+    log(f"Корпус готов: {count} примеров, {written/1024/1024:.1f} MB")
+    return corpus
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", default="jcode-output")
+    p.add_argument("--steps", type=int, default=5000)
+    p.add_argument("--max-mb", type=int, default=120)
+    p.add_argument("--save-every", type=int, default=100)
+    p.add_argument("--seq-len", type=int, default=512)
+    p.add_argument("--batch", type=int, default=1)
+    p.add_argument("--grad-accum", type=int, default=16)
+    args = p.parse_args()
+    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    import numpy as np
+    import torch
+    from tokenizers import ByteLevelBPETokenizer
+    from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
+    if not torch.cuda.is_available():
+        raise RuntimeError("GPU не обнаружен. В Colab выбери Среда выполнения → Сменить среду выполнения → T4 GPU.")
+    log(f"GPU: {torch.cuda.get_device_name(0)}")
+    corpus = prepare_corpus(out, args.max_mb)
+
+    tok_dir = out / "tokenizer"; tok_dir.mkdir(exist_ok=True)
+    if not (tok_dir / "tokenizer.json").exists():
+        log("Обучаю собственный токенизатор с нуля…")
+        bpe = ByteLevelBPETokenizer()
+        bpe.train(files=[str(corpus)], vocab_size=50257, min_frequency=2,
+                  special_tokens=["<|endoftext|>"])
+        bpe.save_model(str(tok_dir))
+        tokenizer = PreTrainedTokenizerFast(
+            tokenizer_file=None, vocab_file=str(tok_dir/"vocab.json"),
+            merges_file=str(tok_dir/"merges.txt"),
+            bos_token="<|endoftext|>", eos_token="<|endoftext|>", unk_token="<|endoftext|>")
+        tokenizer.save_pretrained(tok_dir)
+    tokenizer = PreTrainedTokenizerFast.from_pretrained(tok_dir)
+    tokenizer.model_max_length = args.seq_len
+    ids_file = out / "tokens.bin"
+    if not ids_file.exists() or ids_file.stat().st_size < 1_000_000:
+        log("Токенизирую код…")
+        ids = []
+        with corpus.open(encoding="utf-8") as f:
+            for i, line in enumerate(f):
+                if line.strip():
+                    ids.extend(tokenizer.encode(line))
+                if i and i % 10000 == 0:
+                    log(f"Строк токенизировано: {i}")
+        arr = np.asarray(ids, dtype=np.uint16)
+        arr.tofile(ids_file)
+        log(f"Токены готовы: {len(arr):,}")
+    tokens = np.memmap(ids_file, dtype=np.uint16, mode="r")
+    if len(tokens) < args.seq_len + 2:
+        raise RuntimeError("В корпусе недостаточно токенов.")
+    config = GPT2Config(vocab_size=len(tokenizer), n_positions=args.seq_len,
+        n_ctx=args.seq_len, n_embd=768, n_layer=12, n_head=12,
+        bos_token_id=tokenizer.bos_token_id, eos_token_id=tokenizer.eos_token_id,
+        use_cache=False)
+    model = GPT2LMHeadModel(config)
+    model.gradient_checkpointing_enable()
+    model.config.use_cache = False
+    params = sum(x.numel() for x in model.parameters())
+    log(f"JellyCode GPT-2 style создана с нуля: {params/1e6:.1f}M параметров")
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-4, betas=(0.9,0.95), weight_decay=0.1)
+    scaler = torch.cuda.amp.GradScaler()
+    start = 0
+    ckpt = out / "checkpoint.pt"
+    if ckpt.exists():
+        log("Найден checkpoint — продолжаю обучение…")
+        state = torch.load(ckpt, map_location="cpu")
+        model.load_state_dict(state["model"])
+        if "optimizer" in state: opt.load_state_dict(state["optimizer"])
+        start = int(state.get("step", 0))
+        del state
+    model.cuda().train()
+    opt.zero_grad(set_to_none=True)
+    last = time.time()
+    for step in range(start, args.steps):
+        batch_x=[]; batch_y=[]
+        for _ in range(args.batch):
+            ix = random.randrange(0, len(tokens)-args.seq_len-1)
+            sample = np.array(tokens[ix:ix+args.seq_len+1], dtype=np.int64)
+            batch_x.append(sample[:-1]); batch_y.append(sample[1:])
+        x=torch.tensor(np.stack(batch_x),device="cuda",dtype=torch.long)
+        y=torch.tensor(np.stack(batch_y),device="cuda",dtype=torch.long)
+        with torch.cuda.amp.autocast(dtype=torch.float16):
+            loss=model(input_ids=x,labels=y).loss / args.grad_accum
+        scaler.scale(loss).backward()
+        if (step+1) % args.grad_accum == 0:
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(),1.0)
+            scaler.step(opt); scaler.update(); opt.zero_grad(set_to_none=True)
+        if (step+1) % 10 == 0:
+            log(f"step {step+1}/{args.steps} | loss {loss.item()*args.grad_accum:.4f} | {time.time()-last:.1f}s/10")
+            last=time.time()
+        if (step+1) % args.save_every == 0:
+            torch.save({"step":step+1,"model":model.state_dict(),"optimizer":opt.state_dict()},ckpt)
+            model.save_pretrained(out/"JellyCode-117M", safe_serialization=True)
+            tokenizer.save_pretrained(out/"JellyCode-117M")
+            log(f"Checkpoint сохранён: шаг {step+1}")
+    torch.save({"step":args.steps,"model":model.state_dict(),"optimizer":opt.state_dict()},ckpt)
+    model.config.use_cache=True
+    model.save_pretrained(out/"JellyCode-117M", safe_serialization=True)
+    tokenizer.save_pretrained(out/"JellyCode-117M")
+    with (out/"TRAINING_INFO.txt").open("w") as f:
+        f.write(f"JellyCode GPT-2 style\\nParameters: {params}\\nSteps: {args.steps}\\nDataset: open source code\\nTrained from random initialization; not GPT-2 weights.\\n")
+    log("JELLYCODE TRAINING FINISHED")
+    log(f"Модель: {out/'JellyCode-117M'}")
+
+if __name__ == "__main__":
+    main()
