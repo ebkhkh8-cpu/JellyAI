@@ -403,15 +403,6 @@ public class MainActivity extends Activity {
             addMessage("assistant","Я не могу давать инструкции по изготовлению алкогольных напитков. Могу вместо этого рассказать об истории виноградарства, выращивании винограда или безалкогольных напитках.",null);
             return;
         }
-        JellySeaModel model=new JellySeaModel(this);
-        String selectedModel=prefs.getString("chat_model","dialog_beta");
-        answer=model.reply(q,selectedModel);
-        if(answer!=null){addMessage("assistant",answer,null);return;}
-        if(normalizedQuestion.matches(".*\\b(как приготовить|как готовить|рецепт|how to cook|how to make)\\b.*") &&
-                !normalizedQuestion.matches(".*(торт|пирог|блин|пицц|паст|печень|кекс|омлет|чизкейк|шарлот|cake|pie|pancake|pizza|pasta|cookie|omelet).*")){
-            addMessage("assistant","Уточни, какое именно блюдо ты хочешь приготовить — я не буду угадывать по одному слову.",null);
-            return;
-        }
         if(prefs.getBoolean("search_mode",false)){
             searching=true;renderMessages();
             new Thread(()->{
@@ -426,23 +417,18 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
-        if(answer==null){
-            searching=true;renderMessages();
-            new Thread(()->{
-                String generated=new JellySeaTextGenerator(this).generate(q);
-                if(generated==null) generated=new BetaDialogueEngine(this).reply(q,currentMessages());
-                String found=generated==null?model.searchOnline(q,prefs.getString("reasoning_level","medium")):null;
-                String photo=found==null?null:downloadSearchThumbnail(model.lastSearchThumbnail());
-                String response=generated!=null?generated:found;
-                runOnUiThread(()->{
-                    searching=false;
-                    String result=response==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":response;
-                    addMessage("assistant",result,photo);
-                });
-            }).start();
-            return;
-        }
-        addMessage("assistant",answer,null);
+
+        searching=true;renderMessages();
+        new Thread(()->{
+            String generated=new JellySeaTextGenerator(this).generate(q);
+            runOnUiThread(()->{
+                searching=false;
+                String result=generated==null
+                    ?"Sea 1.0 не смогла сгенерировать текст. Нейросеть не подменилась шаблонным ответом. Проверь, что модель sea_model_latest.onnx встроена в APK."
+                    :generated;
+                addMessage("assistant",result,null);
+            });
+        }).start();
     }
 
     private String downloadSearchThumbnail(String url){
