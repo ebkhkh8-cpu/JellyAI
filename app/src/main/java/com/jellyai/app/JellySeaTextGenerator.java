@@ -65,7 +65,8 @@ public final class JellySeaTextGenerator {
 
                 ByteArrayOutputStream generated=new ByteArrayOutputStream();
                 Random random=new Random();
-                for(int index=0;index<MAX_NEW_BYTES;index++){
+                int outputLimit="ultra".equals(effort)?MAX_NEW_BYTES:("strong".equals(effort)||"inf".equals(effort)?480:320);
+                for(int index=0;index<outputLimit;index++){
                     int next=sampleTopK(logits,generated,random);
                     if(next==0)break;
                     generated.write(next);
@@ -79,6 +80,10 @@ public final class JellySeaTextGenerator {
                     .onUnmappableCharacter(CodingErrorAction.REPLACE)
                     .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
                 decoded=cleanResponse(decoded);
+                if("inf".equals(effort)&&(decoded.contains("\nПользователь:")||decoded.contains("\nАссистент:")||decoded.startsWith(cleanPrompt))){
+                    lastError="INF проверка обнаружила утечку служебного текста. Ответ отклонён.";
+                    return null;
+                }
                 if(decoded.isEmpty()){lastError="Модель не сформировала ответ. Попробуй переформулировать запрос.";return null;}
                 return decoded;
             }
@@ -110,8 +115,8 @@ public final class JellySeaTextGenerator {
     }
 
     private int sampleTopK(float[] logits,ByteArrayOutputStream generated,Random random){
-        final int topK=8;
-        final double temperature=0.78;
+        final int topK=1;
+        final double temperature=1.0;
         int[] indexes=new int[topK];
         double[] values=new double[topK];
         for(int i=0;i<topK;i++){indexes[i]=-1;values[i]=Double.NEGATIVE_INFINITY;}
