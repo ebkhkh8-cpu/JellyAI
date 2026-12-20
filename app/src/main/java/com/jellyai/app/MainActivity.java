@@ -480,8 +480,9 @@ public class MainActivity extends Activity {
                 ?generator.generateCode(q,conversationContext,progress)
                 :generator.generate(q,level,conversationContext,progress);
             String diagnostic=generator.getLastError();
-            if(generated!=null&&!codeRequest&&!isResponseRelevant(q,generated))generated=null;
-            if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось уверенно связать ответ с вопросом.";
+            if(generated!=null&&!codeRequest&&!isResponseRelevant(q,generated))
+                generated="Пока не уверена, что правильно поняла вопрос. Можешь переформулировать или добавить немного контекста?";
+            if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось сформировать ответ.";
             runOnUiThread(()->{
                 searching=false;generationStatus="";generationDetails="";showGenerationDetails=false;
                 String result=generated==null
