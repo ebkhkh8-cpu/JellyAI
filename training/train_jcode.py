@@ -122,9 +122,11 @@ def main():
         # Re-open the exact BPE files produced by ByteLevelBPETokenizer.
         # This avoids a broken/incomplete fast-tokenizer wrapper returning no IDs.
         from tokenizers import ByteLevelBPETokenizer
+        # tokenizers releases expose these as positional parameters
+        # (vocab, merges), not vocab_file=/merges_file= keyword arguments.
         raw_tokenizer = ByteLevelBPETokenizer(
-            vocab_file=str(tok_dir / "vocab.json"),
-            merges_file=str(tok_dir / "merges.txt")
+            str(tok_dir / "vocab.json"),
+            str(tok_dir / "merges.txt")
         )
         total_tokens = 0
         buffer = []
