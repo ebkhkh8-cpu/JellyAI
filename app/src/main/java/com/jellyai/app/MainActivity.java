@@ -787,8 +787,15 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(10),dp(16),dp(10));
         TextView pageTitle=text("Настройки",24,textColor);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         top.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));
-        TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));page.addView(top);
-        ScrollView settingsScroll=new ScrollView(this);settingsScroll.setFillViewport(false);
+        TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);
+        top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        page.addView(top,new LinearLayout.LayoutParams(-1,-2));
+
+        ScrollView settingsScroll=new ScrollView(this);
+        settingsScroll.setFillViewport(false);
+        settingsScroll.setVerticalScrollBarEnabled(true);
+        settingsScroll.setClipToPadding(false);
+        settingsScroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(24));
         CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
@@ -818,11 +825,15 @@ public class MainActivity extends Activity {
             WorkManager.getInstance(this).enqueueUniqueWork("jelly_manual_knowledge_sync",ExistingWorkPolicy.REPLACE,request);
             Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
         });
-        AlertDialog settingsDialog=new AlertDialog.Builder(this).setView(box).create();
+        settingsScroll.addView(box,new ScrollView.LayoutParams(-1,-2));
+        page.addView(settingsScroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        AlertDialog settingsDialog=new AlertDialog.Builder(this).setView(page).create();
         settingsDialog.show();
+        close.setOnClickListener(v->settingsDialog.dismiss());
         Window win=settingsDialog.getWindow();
         if(win!=null){win.setBackgroundDrawable(shape(bg,0));win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
-        box.setBackgroundColor(bg);
+        page.setBackgroundColor(bg);
     }
     private void showGoogleSearchSetup(){
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
