@@ -58,7 +58,8 @@ public class JCodeActivity extends Activity {
         LinearLayout titles=column();
         TextView title=label("JellyCode",24,fg);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         TextView sub=label("Локальная мастерская кода · Beta",12,muted);
-        titles.addView(title);titles.addView(sub);top.addView(titles,new LinearLayout.LayoutParams(0,-2,1));\n        ImageView jellyMascot=new ImageView(this);jellyMascot.setImageResource(R.drawable.jellycode_pixel);jellyMascot.setScaleType(ImageView.ScaleType.FIT_CENTER);top.addView(jellyMascot,new LinearLayout.LayoutParams(dp(54),dp(54)));
+        titles.addView(title);titles.addView(sub);top.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        ImageView jellyMascot=new ImageView(this);jellyMascot.setImageResource(R.drawable.jellycode_pixel);jellyMascot.setScaleType(ImageView.ScaleType.FIT_CENTER);top.addView(jellyMascot,new LinearLayout.LayoutParams(dp(54),dp(54)));
         root.addView(top);
 
         ScrollView scroll=new ScrollView(this);LinearLayout body=column();body.setPadding(dp(18),dp(8),dp(18),dp(24));
