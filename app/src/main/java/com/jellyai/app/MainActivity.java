@@ -325,6 +325,9 @@ public class MainActivity extends Activity {
             }
             String body=m.optString("text","");if(!body.isEmpty()){
                 TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
+                if(user&&getSharedPreferences("jelly_settings",0).getBoolean("aiteach_learn_from_chat",false)){
+                    TextView grammar=text("Aa  Исправить текст и обучить AiTeach",11,accent);grammar.setPadding(0,dp(8),0,0);grammar.setOnClickListener(v->showGrammarCorrectionDialog(body));bubble.addView(grammar);
+                }
                 if(!user&&"max".equals(getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium"))){
                     TextView process=text("Этапы обработки  ›",11,accent);process.setPadding(0,dp(9),0,0);
                     process.setOnClickListener(v->{
@@ -822,8 +825,9 @@ public class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(24));
         CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
-        CheckBox teachMode=new CheckBox(this);teachMode.setText("Разрешить AiTeach учиться на моих диалогах");teachMode.setTextColor(textColor);teachMode.setChecked(prefs.getBoolean("aiteach_learn_from_chat",false));teachMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("aiteach_learn_from_chat",v).apply());box.addView(teachMode);
-        TextView teachInfo=text("При включении пары «вопрос — ответ» сохраняются локально и передаются небольшому экспериментальному обучающему модулю. Данные не отправляются в интернет.",11,muted);box.addView(teachInfo);
+        CheckBox teachMode=new CheckBox(this);teachMode.setText("Разрешить AiTeach учиться на диалогах, изображениях и исправлениях грамматики");teachMode.setTextColor(textColor);teachMode.setChecked(prefs.getBoolean("aiteach_learn_from_chat",false));teachMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("aiteach_learn_from_chat",v).apply());box.addView(teachMode);
+        TextView teachInfo=text("При включении AiTeach локально сохраняет пары вопрос–ответ, результаты распознавания прикреплённых изображений и только подтверждённые тобой исправления текста. Примеры используются для маленького экспериментального обучения на телефоне. Ничего не отправляется в интернет. Изображения копируются в приватную память приложения.",11,muted);box.addView(teachInfo);
+        addSettingsAction(box,"Очистить память AiTeach","Удалить примеры, копии изображений и локальный экспериментальный checkpoint",()->new AlertDialog.Builder(this).setTitle("Очистить AiTeach?").setMessage("Все собранные примеры и локальные веса AiTeach будут удалены с этого телефона.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{AiTeachConversationBridge.clearAll(this);Toast.makeText(this,"Локальные данные AiTeach удалены.",Toast.LENGTH_LONG).show();}).show());
         addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
         TextView effortInfo=text("Быстрый — меньше вариантов поиска. Medium — обычный режим. Максимум — проверяет больше результатов. Это не раскрывает скрытые мысли и не превращает текущую бета-логику в большую языковую модель.",11,muted);
         LinearLayout.LayoutParams effortInfoLp=new LinearLayout.LayoutParams(-1,-2);effortInfoLp.topMargin=dp(3);box.addView(effortInfo,effortInfoLp);
@@ -857,6 +861,20 @@ public class MainActivity extends Activity {
         Window win=settingsDialog.getWindow();
         if(win!=null){win.setBackgroundDrawable(shape(bg,0));win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
         page.setBackgroundColor(bg);
+    }
+    private void showGrammarCorrectionDialog(String original){
+        palette(); EditText corrected=new EditText(this); corrected.setTextColor(textColor); corrected.setHintTextColor(muted);
+        corrected.setMinLines(2); corrected.setText(original);
+        new AlertDialog.Builder(this).setTitle("Исправление для AiTeach")
+            .setMessage("Отредактируй текст. В обучение попадёт только вариант, который ты сам подтвердил.")
+            .setView(corrected).setNegativeButton("Отмена",null)
+            .setPositiveButton("Сохранить пример",(d,w)->{
+                String value=corrected.getText().toString().trim();
+                if(!value.isEmpty()&&!value.equals(original.trim())){
+                    AiTeachConversationBridge.recordGrammarCorrection(this,original,value);
+                    Toast.makeText(this,"Пара исходный текст → исправление добавлена в AiTeach.",Toast.LENGTH_LONG).show();
+                }
+            }).show();
     }
     private void showGoogleSearchSetup(){
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
@@ -1084,6 +1102,7 @@ public class MainActivity extends Activity {
                 if(found.length()==0)answer="На изображении не удалось определить объекты с достаточной уверенностью. Попробуй более чёткое фото.";
                 else{
                     answer="На изображении распознано: "+found+".";
+                    if(getSharedPreferences("jelly_settings",0).getBoolean("aiteach_learn_from_chat",false))AiTeachConversationBridge.recordImageLabels(this,uri,found.toString());
                     SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
                     String saved=knowledge.getString("image_observations","");
                     saved=(saved+"\n"+answer);
