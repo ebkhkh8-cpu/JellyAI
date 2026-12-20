@@ -217,15 +217,15 @@ public class JCodeActivity extends Activity {
         String arg=parts.length>1?parts[1].trim():"";
         switch(command){
             case "/help":
-                addTerminalLine("system","КОМАНДЫ JELLYCODE\\n/help — список команд\\n/color [purple|blue|teal|pink] — цвет интерфейса\\n/dir — показать папки приложения\\n/clear — очистить терминал\\n/export — сохранить последний код\\n/model — информация о модели");break;
+                addTerminalLine("system","КОМАНДЫ JELLYCODE\n/help — список команд\n/color [purple|blue|teal|pink] — цвет интерфейса\n/dir — показать папки приложения\n/clear — очистить терминал\n/export — сохранить последний код\n/model — информация о модели");break;
             case "/color":
                 if(arg.isEmpty()){addTerminalLine("system","Используй /color purple, blue, teal или pink.");break;}
                 if(!java.util.Arrays.asList("purple","blue","teal","pink").contains(arg.toLowerCase(java.util.Locale.ROOT))){addTerminalLine("system","Неизвестный цвет.");break;}
                 getSharedPreferences("jelly_settings",0).edit().putString("theme_color",arg.toLowerCase(java.util.Locale.ROOT)).apply();
                 addTerminalLine("system","Цвет сохранён. Перезапусти экран для применения.");break;
             case "/dir":
-                StringBuilder dirs=new StringBuilder("Папки приложения (только просмотр):\\n");
-                java.io.File[] files=getFilesDir().listFiles();if(files!=null)for(java.io.File f:files)dirs.append(f.isDirectory()?"[DIR] ":"[FILE] ").append(f.getName()).append('\\n');
+                StringBuilder dirs=new StringBuilder("Папки приложения (только просмотр):\n");
+                java.io.File[] files=getFilesDir().listFiles();if(files!=null)for(java.io.File f:files)dirs.append(f.isDirectory()?"[DIR] ":"[FILE] ").append(f.getName()).append('\n');
                 addTerminalLine("system",dirs.toString());break;
             case "/clear": transcript.removeAllViews();addTerminalLine("system","Терминал очищен.");break;
             case "/export":
