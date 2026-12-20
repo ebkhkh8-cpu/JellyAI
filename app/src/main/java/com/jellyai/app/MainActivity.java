@@ -836,11 +836,20 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
         addModCard(list,"JellyAI Core","Начальный системный мод","Встроенные функции, интерфейс и базовая инфраструктура JellyAI.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
         File dir=new File(getFilesDir(),"mods");if(!dir.exists())dir.mkdirs();
-        File[] files=dir.listFiles();int count=0;
-        if(files!=null){Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));for(File file:files){if(file.isFile()){addModCard(list,file.getName(),"Пользовательский мод","Файл · "+(file.length()/1024)+" КБ","УСТАНОВЛЕН",false);count++;}}}
-        if(count==0){TextView empty=text("Пока нет дополнительных модов. Установи файл расширения, чтобы он появился здесь.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
-        addSettingsAction(list,"Установить мод","Поддерживаются .onnx, .txt, .json, .zip и .jmod",()->pickModFile());
-        TextView note=text("Файлы сохраняются локально. Импорт сам по себе не запускает код и не подключает модель к чату: для каждого формата нужна отдельная интеграция.",11,muted);
+        File[] files=dir.listFiles((d,name)->name.toLowerCase(Locale.ROOT).endsWith(".jmod"));int count=0;
+        if(files!=null){Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));for(File file:files){
+            try{
+                JSONObject manifest=SafeModManager.validate(file);
+                JSONArray caps=manifest.optJSONArray("capabilities");
+                String capabilityText=caps==null?"":caps.join(", ");
+                addModCard(list,manifest.optString("name",file.getName()),"Пользовательский мод · v"+manifest.optString("version","?"),manifest.optString("description","")+"\nВозможности: "+capabilityText,"ПРОВЕРЕН · АКТИВЕН",false);count++;
+            }catch(Exception invalid){
+                addModCard(list,file.getName(),"Мод не прошёл проверку",invalid.getMessage(),"ОТКЛОНЁН",false);
+            }
+        }}
+        if(count==0){TextView empty=text("Нет активных модов. Импортируй .jmod-файл с разрешёнными возможностями.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
+        addSettingsAction(list,"Установить мод",".jmod · безопасный декларативный формат",()->pickModFile());
+        TextView note=text("Моды не запускают произвольный код. Приложение принимает только известные возможности из белого списка; попытки добавить скрипты, команды, сетевой доступ или менять правила безопасности отклоняются.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
         scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
@@ -861,30 +870,33 @@ public class MainActivity extends Activity {
 
     private void pickModFile(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/octet-stream","text/plain","application/json","application/zip"});
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain"});
         startActivityForResult(intent,PICK_MOD);
     }
 
     private void installMod(Uri uri){
+        File target=null;
         try{
-            String name="extension.mod";
+            String name="extension.jmod";
             android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
             if(cursor!=null){try{if(cursor.moveToFirst())name=cursor.getString(0);}finally{cursor.close();}}
-            String lower=name.toLowerCase(Locale.ROOT);
-            if(!(lower.endsWith(".onnx")||lower.endsWith(".txt")||lower.endsWith(".json")||lower.endsWith(".zip")||lower.endsWith(".jmod"))){
-                Toast.makeText(this,"Формат не поддерживается. Выбери ONNX, TXT, JSON, ZIP или JMOD.",Toast.LENGTH_LONG).show();return;
+            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".jmod")){
+                Toast.makeText(this,"Можно установить только безопасный .jmod-файл.",Toast.LENGTH_LONG).show();return;
             }
             File dir=new File(getFilesDir(),"mods");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Не удалось создать папку модов");
-            String safe=name.replaceAll("[^A-Za-z0-9._-]","_");if(safe.length()>100)safe=safe.substring(safe.length()-100);
-            File target=new File(dir,safe);int suffix=1;while(target.exists()){target=new File(dir,safe+"_"+(suffix++));}
+            String safe=name.replaceAll("[^A-Za-z0-9._-]","_");if(safe.length()>80)safe=safe.substring(safe.length()-80);
+            target=new File(dir,safe);int suffix=1;while(target.exists()){target=new File(dir,safe.replaceAll("\\.jmod$","")+"_"+(suffix++)+".jmod");}
             try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(target)){
                 if(in==null)throw new IOException("Не удалось открыть файл");
-                byte[] buffer=new byte[32768];int n;long total=0;
-                while((n=in.read(buffer))!=-1){total+=n;if(total>250L*1024*1024)throw new IOException("Максимальный размер файла — 250 МБ");out.write(buffer,0,n);}
+                byte[] buffer=new byte[4096];int n;long total=0;
+                while((n=in.read(buffer))!=-1){total+=n;if(total>256L*1024)throw new IOException("Мод превышает лимит 256 КБ");out.write(buffer,0,n);}
             }
-            if(target.length()==0){target.delete();throw new IOException("Файл пустой");}
-            Toast.makeText(this,"Мод добавлен в список: "+target.getName(),Toast.LENGTH_LONG).show();showMods();
-        }catch(Exception e){Toast.makeText(this,"Не удалось установить мод: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            JSONObject manifest=SafeModManager.validate(target);
+            Toast.makeText(this,"Мод проверен и активирован: "+manifest.optString("name"),Toast.LENGTH_LONG).show();showMods();
+        }catch(Exception e){
+            if(target!=null&&target.exists())target.delete();
+            Toast.makeText(this,"Мод отклонён: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
