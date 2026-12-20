@@ -76,8 +76,8 @@ public final class JellySeaTextGenerator {
                     hidden=step.hidden;logits=step.logits;
                 }
                 String decoded=StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPLACE)
-                    .onUnmappableCharacter(CodingErrorAction.REPLACE)
+                    .onMalformedInput(CodingErrorAction.IGNORE)
+                    .onUnmappableCharacter(CodingErrorAction.IGNORE)
                     .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
                 decoded=cleanResponse(decoded);
                 if("inf".equals(effort)&&(decoded.contains("\nПользователь:")||decoded.contains("\nАссистент:")||decoded.startsWith(cleanPrompt))){
