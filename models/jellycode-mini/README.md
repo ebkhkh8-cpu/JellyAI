@@ -1,40 +1,22 @@
-# JellyCode Mini 15M — Android integration target
+# JellyAI Ocean 2.1 — central model target
 
-This folder is the integration contract for the scratch-trained JellyCode Mini 15M model.
+Ocean 2.1 is the intended central local language model for JellyAI: dialogue, general questions and code tasks share one core. Search, image understanding, planning and review are separate tools/capabilities connected around that core.
 
-## Where the trained file goes
+## Training artifact
 
-The Colab notebook currently saves one checkpoint to Google Drive:
+The 15M Colab checkpoint is an experimental starting point, not a capable assistant by itself. A code-only corpus is not enough for the central role. Ocean 2.1 needs mixed general text + code pretraining, followed by dialogue/instruction fine-tuning. AiTeach examples can become an additional opt-in training dataset after export and validation.
 
-`MyDrive/JellyAI/JellyCode-Mini-15M.pt`
+## AiTeach data collected on device
 
-Do **not** commit that binary to the normal Git repository. It is a model artifact, not source code.
+When the user enables AiTeach learning in Settings, the app may collect locally:
+- dialogue pairs (user message → assistant reply);
+- user-confirmed grammar corrections (original text → corrected text);
+- image examples (a private app-storage copy of the selected image → on-device ML Kit labels).
 
-When the Android importer is added, the user will select the checkpoint in JellyAI and the app will copy it into its private app storage:
+The user can delete AiTeach examples, image copies and the tiny local experimental checkpoint from Settings. Nothing in this collection is uploaded automatically. Do not send private conversations or images to a training service without a separate explicit export/upload action.
 
-`<app-private-files>/models/jellycode-mini/JellyCode-Mini-15M.pt`
+Important distinction: the current on-device AiTeach trainer is a tiny CBOW/softmax proof of concept. It updates small word-context weights; it does not fine-tune the 15M Ocean 2.1 Transformer, and image labels are not vision-model training. A future export pipeline must package validated text examples and image files for a separate Colab fine-tuning run.
 
-This is not a public Android filesystem path and must be populated through Android's Storage Access Framework importer.
+## Android activation requirements
 
-## Important format limitation
-
-The current checkpoint is a PyTorch `.pt` bundle containing model weights, GPT-2 config, tokenizer JSON, and training metadata. Android does not execute this checkpoint directly. The app currently has no PyTorch runtime or compatible tokenizer/inference implementation.
-
-Before enabling real generation, a conversion/packaging step must produce an Android-compatible inference artifact (preferably ONNX) and preserve the matching tokenizer and config. Do not mark the model as active merely because the `.pt` file was imported.
-
-## Intended routing
-
-- JellyCode code-generation requests: JellyCode Mini 15M, once compatible inference is implemented and the artifact passes validation.
-- JellyUltraThing: may use JellyCode Mini for programming subtasks; its planner remains a separate capability and must not be simulated by changing a label.
-- InfThinking: may use JellyCode Mini to review or revise generated code; it must not claim iterative reasoning until that workflow is implemented.
-- General chat, image recognition, and unrelated plugins: do not route to a code-only model by default.
-
-## Activation requirements
-
-1. Validate checkpoint metadata and expected architecture.
-2. Convert/package model and tokenizer for Android.
-3. Add a real local inference engine with bounded context and memory use.
-4. Verify generation on-device with known prompts.
-5. Only then expose the model as selectable/ready in the UI.
-
-Until those steps are complete, the model must be labelled experimental/not connected.
+The raw .pt bundle is not directly executable by Android. Add a verified conversion/export route, tokenizer and matching local inference engine before marking Ocean 2.1 ready in the model picker. Keep the model experimental until tested on-device.
