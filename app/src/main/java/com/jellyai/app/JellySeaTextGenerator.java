@@ -28,13 +28,17 @@ public final class JellySeaTextGenerator {
     private static final int CONTEXT = 96;
     private static final int MAX_NEW_BYTES = 128;
     private final Context context;
+    private volatile String lastError = "Генерация ещё не запускалась.";
+
+    public String getLastError() { return lastError; }
 
     public JellySeaTextGenerator(Context context) {
         this.context = context.getApplicationContext();
     }
 
     public String generate(String prompt) {
-        if (prompt == null || prompt.trim().isEmpty()) return null;
+        lastError = "";
+        if (prompt == null || prompt.trim().isEmpty()) { lastError = "Пустой запрос."; return null; }
         try {
             File modelFile = copyModelFromAssets();
             OrtEnvironment env = OrtEnvironment.getEnvironment();
@@ -65,7 +69,7 @@ public final class JellySeaTextGenerator {
                         if (tokens.size() > CONTEXT) tokens.remove(0);
                     }
                 }
-                if (generated.size() == 0) return null;
+                if (generated.size() == 0) { lastError = "Модель сразу выдала стоп-символ или пустой результат."; return null; }
                 String decoded;
                 try {
                     decoded = StandardCharsets.UTF_8.newDecoder()
@@ -73,13 +77,19 @@ public final class JellySeaTextGenerator {
                             .onUnmappableCharacter(CodingErrorAction.REPORT)
                             .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
                 } catch (CharacterCodingException badUtf8) {
+                    lastError = "Модель сгенерировала некорректную последовательность UTF-8 (" + generated.size() + " байт).";
                     return null;
                 }
                 decoded = decoded.replace('\u0000', ' ').replaceAll("\\s+", " ").trim();
-                if (!isUsable(decoded)) return null;
+                if (!isUsable(decoded)) {
+                    lastError = "Выход модели отфильтрован: " + decoded.length() + " символов; текст слишком короткий или повреждённый.";
+                    return null;
+                }
                 return decoded;
             }
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            String message = error.getMessage();
+            lastError = error.getClass().getSimpleName() + (message == null || message.trim().isEmpty() ? "" : ": " + message);
             return null;
         }
     }
