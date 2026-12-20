@@ -239,11 +239,16 @@ public class MainActivity extends Activity {
         searchQuick.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
         searchQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
         quickModes.addView(searchQuick,new LinearLayout.LayoutParams(-2,dp(34)));
-        CheckBox deepQuick=new CheckBox(this);deepQuick.setText("Размышлять глубже");deepQuick.setTextSize(12);deepQuick.setTextColor(muted);
-        deepQuick.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
-        deepQuick.setChecked("deep".equals(getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal")));
-        deepQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",v?"deep":"normal").apply());
-        quickModes.addView(deepQuick,new LinearLayout.LayoutParams(-2,dp(34)));
+        TextView effortLabel=text("Усилия",12,muted);effortLabel.setGravity(Gravity.CENTER_VERTICAL);quickModes.addView(effortLabel);
+        Spinner effort=new Spinner(this);String[] effortLabels={"Быстрый","Medium","Максимум"};String[] effortValues={"fast","medium","max"};
+        ArrayAdapter<String> effortAdapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,effortLabels);effort.setAdapter(effortAdapter);
+        String currentEffort=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
+        for(int i=0;i<effortValues.length;i++)if(effortValues[i].equals(currentEffort)){effort.setSelection(i);break;}
+        effort.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",effortValues[pos]).apply();}
+        });
+        quickModes.addView(effort,new LinearLayout.LayoutParams(dp(132),dp(38)));
         outer.addView(quickModes);
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -346,17 +351,9 @@ public class MainActivity extends Activity {
             startImageGeneration(prompt,false);return;
         }
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
-        if(prefs.getBoolean("search_mode",false)){
-            searching=true;renderMessages();
-            new Thread(()->{
-                JellySeaModel searchModel=new JellySeaModel(this);
-                String found=searchModel.searchOnline(q);
-                runOnUiThread(()->{
-                    searching=false;
-                    String result=found==null?"Поиск не нашёл подходящего материала. Попробуй уточнить запрос.":found;
-                    addMessage("assistant",result,null);
-                });
-            }).start();
+        String normalizedQuestion=q.toLowerCase(Locale.ROOT).replace('ё','е');
+        if(isAlcoholMakingRequest(normalizedQuestion)){
+            addMessage("assistant","Я не могу давать инструкции по изготовлению алкогольных напитков. Могу вместо этого рассказать об истории виноградарства, выращивании винограда или безалкогольных напитках.",null);
             return;
         }
         JellySeaModel model=new JellySeaModel(this);
@@ -365,10 +362,29 @@ public class MainActivity extends Activity {
         if(answer==null && "dialog_beta".equals(selectedModel)){
             answer=new BetaDialogueEngine(this).reply(q,currentMessages());
         }
+        if(answer!=null){addMessage("assistant",answer,null);return;}
+        if(normalizedQuestion.matches(".*\\b(как приготовить|как готовить|рецепт|how to cook|how to make)\\b.*") &&
+                !normalizedQuestion.matches(".*(торт|пирог|блин|пицц|паст|печень|кекс|омлет|чизкейк|шарлот|cake|pie|pancake|pizza|pasta|cookie|omelet).*")){
+            addMessage("assistant","Уточни, какое именно блюдо ты хочешь приготовить — я не буду угадывать по одному слову.",null);
+            return;
+        }
+        if(prefs.getBoolean("search_mode",false)){
+            searching=true;renderMessages();
+            new Thread(()->{
+                JellySeaModel searchModel=new JellySeaModel(this);
+                String found=searchModel.searchOnline(q,prefs.getString("reasoning_level","medium"));
+                runOnUiThread(()->{
+                    searching=false;
+                    String result=found==null?"Поиск не нашёл подходящего материала. Попробуй уточнить запрос.":found;
+                    addMessage("assistant",result,null);
+                });
+            }).start();
+            return;
+        }
         if(answer==null){
             searching=true;renderMessages();
             new Thread(()->{
-                String found=model.searchOnline(q);
+                String found=model.searchOnline(q,prefs.getString("reasoning_level","medium"));
                 runOnUiThread(()->{
                     searching=false;
                     String result=found==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":found;
@@ -378,6 +394,12 @@ public class MainActivity extends Activity {
             return;
         }
         addMessage("assistant",answer,null);
+    }
+
+    private boolean isAlcoholMakingRequest(String q){
+        boolean alcohol=q.contains("вино")||q.contains("виноградное")||q.contains("алкогол")||q.contains("wine")||q.contains("alcohol");
+        boolean making=q.contains("как приготовить")||q.contains("как сделать")||q.contains("как изготовить")||q.contains("рецепт")||q.contains("сделать самому")||q.contains("how to make")||q.contains("how to brew");
+        return alcohol&&making;
     }
 
     private void showChats(){
@@ -424,7 +446,7 @@ public class MainActivity extends Activity {
         listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
         panel.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
-        Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.52),-1);w.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);}
+        Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.68),-1);w.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);}
     }
 
     private void showImageGenerator(){
@@ -721,7 +743,9 @@ public class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));
         CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
-        addPreferenceSpinner(box,"Уровень ответа",new String[]{"Быстрый","Обычный","Глубокий"}, "reasoning_level",new String[]{"fast","normal","deep"});
+        addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
+        TextView effortInfo=text("Быстрый — меньше вариантов поиска. Medium — обычный режим. Максимум — проверяет больше результатов. Это не раскрывает скрытые мысли и не превращает текущую бета-логику в большую языковую модель.",11,muted);
+        LinearLayout.LayoutParams effortInfoLp=new LinearLayout.LayoutParams(-1,-2);effortInfoLp.topMargin=dp(3);box.addView(effortInfo,effortInfoLp);
         addPreferenceSpinner(box,"Тон общения",new String[]{"Дружелюбный","Нейтральный","Деловой"}, "chat_tone",new String[]{"friendly","neutral","formal"});
         addPreferenceSpinner(box,"Смайлики",new String[]{"По умолчанию","Чаще","Не использовать"}, "emoji_mode",new String[]{"default","more","off"});
         addPreferenceSpinner(box,"Цвет темы",new String[]{"Фиолетовый","Синий","Бирюзовый","Розовый"}, "theme_color",new String[]{"purple","blue","teal","pink"});
@@ -746,7 +770,11 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
         });
         box.addView(sync);
-        new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",(d,w)->render()).show();
+        AlertDialog settingsDialog=new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",(d,w)->render()).create();
+        settingsDialog.setOnShowListener(v->{Window win=settingsDialog.getWindow();if(win!=null){win.setBackgroundDrawableResource(android.R.color.transparent);win.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.92), (int)(getResources().getDisplayMetrics().heightPixels*0.82));}});
+        settingsDialog.show();
+        settingsDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        settingsDialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.92), (int)(getResources().getDisplayMetrics().heightPixels*0.82));
     }
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
         TextView heading=text(title,13,textColor);heading.setTypeface(null,Typeface.BOLD);
