@@ -881,10 +881,10 @@ public class MainActivity extends Activity {
     private void showPluginDetails(String name,String subtitle,String description,String state,boolean system){
         boolean export=name.equals("JellyExport");
         boolean installed=export&&SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_EXPORT_CODE_FILE);
-        String message=description+"\\n\\nСтатус: "+state;
-        if(export)message+="\\n\\nУстановка добавит безопасный манифест в локальную папку плагинов. Никакой внешний код не запускается.";
+        String message=description+"\n\nСтатус: "+state;
+        if(export)message+="\n\nУстановка добавит безопасный манифест в локальную папку плагинов. Никакой внешний код не запускается.";
         else if(name.equals("JellyUltraThing")||name.equals("InfThinking")||name.equals("MyAPIKey")||name.equals("Toucher"))
-            message+="\\n\\nЭтот плагин пока не реализован и установить его нельзя. Карточка показывает планируемую функцию, а не готовое расширение.";
+            message+="\n\nЭтот плагин пока не реализован и установить его нельзя. Карточка показывает планируемую функцию, а не готовое расширение.";
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setMessage(message)
             .setPositiveButton(export?(installed?"ОК":"Установить"):"Понятно",(d,w)->{if(export&&!installed)installBuiltinJellyExport();})
             .setNegativeButton("Закрыть",null).create();
@@ -1037,7 +1037,7 @@ public class MainActivity extends Activity {
                     answer="На изображении распознано: "+found+".";
                     SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
                     String saved=knowledge.getString("image_observations","");
-                    saved=(saved+"\\n"+answer);
+                    saved=(saved+"\n"+answer);
                     if(saved.length()>6000)saved=saved.substring(saved.length()-6000);
                     knowledge.edit().putString("image_observations",saved).apply();
                 }
