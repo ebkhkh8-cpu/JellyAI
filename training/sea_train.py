@@ -107,6 +107,15 @@ def main():
     meta={k:v for k,v in bundle.items() if k!="model"}
     Path(str(out)+".json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
     print("Saved:",out,"size:",out.stat().st_size,"bytes")
+    onnx_path = out.with_suffix(".onnx")
+    example = torch.randint(0, 256, (1, min(seq, 32)), dtype=torch.long)
+    torch.onnx.export(
+        model, example, str(onnx_path),
+        input_names=["input"], output_names=["logits"],
+        dynamic_axes={"input": {1: "sequence"}, "logits": {1: "sequence"}},
+        opset_version=17, dynamo=False
+    )
+    print("ONNX exported:", onnx_path, "size:", onnx_path.stat().st_size, "bytes")
     print("TRAINING_COMPLETE")
 
 if __name__=="__main__": main()
