@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.net.Uri;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -169,12 +172,51 @@ public class JCodeActivity extends Activity {
     private void addCodeBlock(String code){
         LinearLayout block=column();block.setPadding(dp(10),dp(9),dp(10),dp(9));block.setBackground(shape(0xff15171b,10));
         TextView codeView=label(code,12,0xffd7dce5);codeView.setTypeface(Typeface.MONOSPACE);codeView.setTextIsSelectable(true);codeView.setPadding(0,0,0,dp(8));block.addView(codeView);
+        LinearLayout actions=new LinearLayout(this);actions.setGravity(Gravity.CENTER_VERTICAL);
         Button copy=button("Копировать код");copy.setOnClickListener(v->{
             ClipboardManager cb=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(ClipData.newPlainText("JellyCode",code));
             Toast.makeText(this,"Код скопирован",Toast.LENGTH_SHORT).show();
         });
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(42));block.addView(copy,cp);
+        actions.addView(copy,new LinearLayout.LayoutParams(-2,dp(42)));
+        if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_EXPORT_CODE_FILE)){
+            Button export=button("Сохранить файлом");LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-2,dp(42));ep.leftMargin=dp(8);actions.addView(export,ep);
+            export.setOnClickListener(v->saveCodeAsFile(code));
+        }
+        block.addView(actions);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(4),dp(5),dp(4),dp(8));transcript.addView(block,lp);scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private String codeExtension(){
+        String q=latestPrompt==null?"":latestPrompt.toLowerCase(java.util.Locale.ROOT);
+        if(q.contains("html")||q.contains("сайт")||q.contains("веб"))return ".html";
+        if(q.contains("java")||q.contains("android"))return ".java";
+        if(q.contains("javascript")||q.contains(" js"))return ".js";
+        if(q.contains("c++")||q.contains("cpp"))return ".cpp";
+        return ".py";
+    }
+
+    private void saveCodeAsFile(String code){
+        String extension=codeExtension();
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE,"main"+extension);
+        startActivityForResult(intent,730);
+        pendingExportCode=code;
+    }
+
+    private String pendingExportCode;
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==730&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData())){
+                if(out==null)throw new Exception("Не удалось открыть файл");
+                out.write((pendingExportCode==null?"":pendingExportCode).getBytes(StandardCharsets.UTF_8));
+                Toast.makeText(this,"Файл с кодом сохранён",Toast.LENGTH_LONG).show();
+            }catch(Exception e){Toast.makeText(this,"Не удалось сохранить файл: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            pendingExportCode=null;
+        }
     }
 
     private void saveExampleSilently(String task,String code){
