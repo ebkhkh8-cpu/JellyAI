@@ -245,16 +245,39 @@ public class MainActivity extends Activity {
         searchQuick.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
         searchQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
         quickModes.addView(searchQuick,new LinearLayout.LayoutParams(-2,dp(34)));
-        TextView effortLabel=text("Усилия",12,muted);effortLabel.setGravity(Gravity.CENTER_VERTICAL);quickModes.addView(effortLabel);
-        Spinner effort=new Spinner(this);String[] effortLabels={"Быстрый","Medium","Максимум"};String[] effortValues={"fast","medium","max"};
-        ArrayAdapter<String> effortAdapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,effortLabels);effort.setAdapter(effortAdapter);
-        String currentEffort=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
-        for(int i=0;i<effortValues.length;i++)if(effortValues[i].equals(currentEffort)){effort.setSelection(i);break;}
-        effort.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-            public void onNothingSelected(android.widget.AdapterView<?> p){}
-            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",effortValues[pos]).apply();}
+        String[] effortLabels={"Слабый","Нормальный","Медиум","Сильный","УЛЬТРА","INF"};
+        String[] effortValues={"weak","normal","medium","strong","ultra","inf"};
+        boolean ultraReady=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER);
+        boolean infReady=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING);
+        LinearLayout effortPanel=column();effortPanel.setPadding(dp(3),dp(3),dp(3),0);
+        LinearLayout effortHead=new LinearLayout(this);effortHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView effortLabel=text("Усилия",12,muted);effortHead.addView(effortLabel,new LinearLayout.LayoutParams(0,-2,1));
+        String savedEffort=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
+        int effortIndex=2;for(int i=0;i<effortValues.length;i++)if(effortValues[i].equals(savedEffort))effortIndex=i;
+        if(effortIndex>=4&&((effortIndex==4&&!ultraReady)||(effortIndex==5&&!infReady)))effortIndex=3;
+        TextView effortValue=text(effortLabels[effortIndex],12,accent);effortValue.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        effortHead.addView(effortValue);effortPanel.addView(effortHead);
+        SeekBar effort=new SeekBar(this);effort.setMax(5);effort.setProgress(effortIndex);
+        if(Build.VERSION.SDK_INT>=21)effort.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        effort.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+                effortValue.setText(effortLabels[progress]);
+                if(fromUser&&(progress==4&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))){
+                    bar.setProgress(3);effortValue.setText("Сильный");Toast.makeText(MainActivity.this,"Сначала установи JellyUltraThing в разделе «Плагины».",Toast.LENGTH_LONG).show();showMods();return;
+                }
+                if(fromUser&&(progress==5&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))){
+                    bar.setProgress(3);effortValue.setText("Сильный");Toast.makeText(MainActivity.this,"Сначала установи InfThinking в разделе «Плагины».",Toast.LENGTH_LONG).show();showMods();return;
+                }
+                if(!fromUser||progress<4||((progress==4)&&SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))||((progress==5)&&SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING)))
+                    getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",effortValues[progress]).apply();
+            }
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
         });
-        quickModes.addView(effort,new LinearLayout.LayoutParams(dp(132),dp(38)));
+        effortPanel.addView(effort,new LinearLayout.LayoutParams(-1,dp(34)));
+        LinearLayout effortTicks=new LinearLayout(this);effortTicks.setGravity(Gravity.CENTER);
+        for(int i=0;i<effortLabels.length;i++){TextView tick=text(i==4?"ULTRA":i==5?"INF":effortLabels[i],9,(i>=4&&((i==4&&!ultraReady)||(i==5&&!infReady)))?muted:muted);tick.setGravity(Gravity.CENTER);effortTicks.addView(tick,new LinearLayout.LayoutParams(0,-2,1));}
+        effortPanel.addView(effortTicks);outer.addView(effortPanel);
         outer.addView(quickModes);
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1004,41 +1027,30 @@ public class MainActivity extends Activity {
     }
     private void showModelPicker(){
         palette();
-        String[] ids={"dialog_beta","sea1","ocean1","sea2"};
-        String[] names={"JellyAI Ocean 2.0 Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
-        String[] details={"Основной чат · локальная бета без обученных диалоговых весов","Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
+        ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta","sea1","ocean1","sea2"));
+        ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Ocean 2.0 Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"));
+        ArrayList<String> details=new ArrayList<>(Arrays.asList("Основной локальный чат · экспериментальная логика","Первая версия Jelly Sea","Экспериментальная Ocean","Сборка Sea 2.0"));
+        if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER)){ids.add("ultra");names.add("JellyUltraThing");details.add("Плагин установлен · профиль расширенного планирования (экспериментальный)");}
+        if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING)){ids.add("inf");names.add("InfThinking");details.add("Плагин установлен · профиль проверки и доработки (экспериментальный)");}
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
-        LinearLayout panel=column();
-        panel.setPadding(dp(18),dp(12),dp(18),dp(8));
-        TextView heading=text("Выбрать модель",21,textColor);
-        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        panel.addView(heading);
-        TextView hint=text("Выбери режим чата. Ocean 2.0 Beta пока работает на встроенной логике; обученная нейросеть ещё не подключена.",12,muted);
-        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(12);panel.addView(hint,hintLp);
+        LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
+        TextView heading=text("Модели JellyAI",22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
+        TextView hint=text("Выбери активный режим. Ultra и INF появляются здесь после установки соответствующих плагинов. Само переключение пока выбирает профиль, а не загружает отдельные веса нейросети.",12,muted);
+        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(14);panel.addView(hint,hintLp);
+        ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,0,0,dp(4));
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
-        for(int i=0;i<ids.length;i++){
-            final String id=ids[i],name=names[i];
-            boolean active=id.equals(current);
-            LinearLayout row=new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(14),dp(12),dp(12),dp(12));
-            GradientDrawable card=shape(active?(light?0xffeee0d7:0xff493b35):surface,18);
-            if(active)card.setStroke(dp(1),accent);
-            row.setBackground(card);
-            LinearLayout copy=column();
-            TextView title=text(name,15,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            TextView desc=text(details[i],12,muted);
-            copy.addView(title);LinearLayout.LayoutParams descLp=new LinearLayout.LayoutParams(-1,-2);descLp.topMargin=dp(3);copy.addView(desc,descLp);
-            row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
-            TextView state=text(active?"✓":"›",21,active?accent:muted);state.setGravity(Gravity.CENTER);
-            row.addView(state,new LinearLayout.LayoutParams(dp(28),dp(32)));
-            LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(8);panel.addView(row,rowLp);
-            row.setOnClickListener(v->{
-                getSharedPreferences("jelly_settings",0).edit().putString("chat_model",id).apply();
-                dialog.dismiss();render();
-            });
+        for(int i=0;i<ids.size();i++){
+            final String id=ids.get(i),name=names.get(i),detail=details.get(i);boolean active=id.equals(current);
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(15),dp(13),dp(13),dp(13));
+            GradientDrawable card=shape(active?(light?0xffeee0d7:0xff493b35):surface,19);if(active)card.setStroke(dp(1),accent);row.setBackground(card);
+            LinearLayout copy=column();TextView title=text(name,15,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            TextView desc=text(detail,12,muted);copy.addView(title);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.topMargin=dp(4);copy.addView(desc,dl);
+            row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));TextView state=text(active?"✓":"›",22,active?accent:muted);state.setGravity(Gravity.CENTER);row.addView(state,new LinearLayout.LayoutParams(dp(28),dp(32)));
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(8);list.addView(row,rp);
+            row.setOnClickListener(v->{getSharedPreferences("jelly_settings",0).edit().putString("chat_model",id).apply();dialog.dismiss();render();});
         }
-        dialog.show();
+        listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*0.78f));}
     }
 
     private String russianLabel(String label){
