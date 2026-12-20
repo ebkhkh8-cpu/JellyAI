@@ -34,7 +34,9 @@ jobs:
           if [ "$SEA_REVISION" -lt 1 ]; then SEA_REVISION=1; fi
           PARAMS=$((SEA_REVISION * 500000))
           echo "params=$PARAMS" >> "$GITHUB_OUTPUT"
+          PREVIOUS_REVISION=$((SEA_REVISION - 1))
           echo "revision=$SEA_REVISION" >> "$GITHUB_OUTPUT"
+          echo "previous_revision=$PREVIOUS_REVISION" >> "$GITHUB_OUTPUT"
           echo "version=$APP_VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "App versionCode $APP_VERSION_CODE -> Sea revision $SEA_REVISION -> $PARAMS parameters."
       - name: Restore previous Sea checkpoint
@@ -44,7 +46,7 @@ jobs:
           key: jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-${{ github.sha }}
           restore-keys: |
             jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-
-            jellyai-sea-checkpoint-
+            jellyai-sea-checkpoint-v${{ steps.budget.outputs.previous_revision }}-
       - name: Install PyTorch
         run: python -m pip install --upgrade pip && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch
       - name: Train from scratch or expand previous checkpoint
