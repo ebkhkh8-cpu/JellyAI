@@ -39,11 +39,38 @@ public final class JellySeaTextGenerator {
     public JellySeaTextGenerator(Context context){this.context=context.getApplicationContext();}
     public String generate(String prompt){return generate(prompt,"medium");}
     public String generate(String prompt,String effort){return generate(prompt,effort,"",null);}
-    public String generate(String prompt,String effort,String conversationContext,ProgressListener listener){return generateInternal(prompt,false,effort,conversationContext,listener);}
+    public String generate(String prompt,String effort,String conversationContext,ProgressListener listener){
+        return "deep".equals(effort)?generateDeep(prompt,false,effort,conversationContext,listener)
+            :generateInternal(prompt,false,effort,conversationContext,listener);
+    }
     public String generateCode(String prompt){return generateInternal(prompt,true,"medium","",null);}
     public String generateCode(String prompt,String conversationContext,ProgressListener listener){
         String effort=context.getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
-        return generateInternal(prompt,true,effort,conversationContext,listener);
+        return "deep".equals(effort)?generateDeep(prompt,true,effort,conversationContext,listener)
+            :generateInternal(prompt,true,effort,conversationContext,listener);
+    }
+
+    private String generateDeep(String prompt,boolean codeMode,String effort,String history,ProgressListener listener){
+        report(listener,"Первый проход","Формирую первоначальный вариант ответа.");
+        String first=generateInternal(prompt,codeMode,effort,history,listener);
+        if(first==null)return null;
+        report(listener,"Дополнительная проверка","Повторно генерирую вариант и сравниваю, какой лучше связан с исходным вопросом.");
+        String second=generateInternal(prompt,codeMode,effort,history,listener);
+        if(second==null)return first;
+        return relevanceScore(prompt,second)>relevanceScore(prompt,first)?second:first;
+    }
+
+    private int relevanceScore(String prompt,String answer){
+        String[] words=prompt.toLowerCase(java.util.Locale.ROOT).replace('ё','е').split("[^а-яa-z0-9]+");
+        String text=answer.toLowerCase(java.util.Locale.ROOT).replace('ё','е');
+        int score=0;
+        for(String word:words){
+            if(word.length()<4||word.matches("что|когда|почему|зачем|какой|какая|какие|расскажи|объясни|можешь|сделай|напиши|такое|будет|мне|тебе|это|есть|для|про|как"))continue;
+            if(text.contains(word))score+=3;
+            else if(word.length()>5&&text.contains(word.substring(0,word.length()-2)))score++;
+        }
+        if(answer.length()<12)score-=2;
+        return score;
     }
 
     private void report(ProgressListener listener,String status,String detail){if(listener!=null)listener.onProgress(status,detail);}
