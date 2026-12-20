@@ -77,9 +77,13 @@ def main():
     resume=Path(args.resume)
     if resume.exists():
         previous=torch.load(resume,map_location="cpu",weights_only=False)
-        old_state=previous.get("model",previous)
-        expand_from_checkpoint(model,old_state)
-        print("Expanded previous checkpoint:",previous.get("parameters","unknown"))
+        previous_params=int(previous.get("parameters",0)) if isinstance(previous,dict) else 0
+        if previous_params and previous_params <= args.target_params:
+            old_state=previous.get("model",previous)
+            expand_from_checkpoint(model,old_state)
+            print("Expanded previous checkpoint:",previous_params)
+        else:
+            print("Ignoring stale checkpoint larger than this release budget; initializing Sea from scratch.")
     optimizer=torch.optim.AdamW(model.parameters(),lr=0.001)
     model.train()
     seq=96; batch=12
