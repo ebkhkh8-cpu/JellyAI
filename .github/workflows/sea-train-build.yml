@@ -30,7 +30,7 @@ jobs:
         run: |
           APP_VERSION_CODE=$(awk '/versionCode/ { gsub(/[^0-9]/, "", $2); print $2; exit }' app/build.gradle)
           if [ -z "$APP_VERSION_CODE" ]; then echo "Could not read versionCode"; exit 1; fi
-          SEA_REVISION=$((APP_VERSION_CODE - 4))
+          SEA_REVISION=$((APP_VERSION_CODE - 3))
           if [ "$SEA_REVISION" -lt 1 ]; then SEA_REVISION=1; fi
           PARAMS=$((SEA_REVISION * 500000))
           echo "params=$PARAMS" >> "$GITHUB_OUTPUT"
