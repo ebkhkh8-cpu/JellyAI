@@ -1,0 +1,10 @@
+{
+  "format": "jellyai.mod.v1",
+  "id": "jellycode-export",
+  "name": "JellyCode Export",
+  "version": "1.0",
+  "description": "Добавляет сохранение сгенерированного кода в отдельный файл.",
+  "capabilities": [
+    "jcode.export_file"
+  ]
+}
