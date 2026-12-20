@@ -51,13 +51,15 @@ def load_dialogues(path, max_prompt=384, max_answer=280):
     cleaned = [(q, a) for q, a in cleaned if q and a]
     examples = []
     for index, (question, answer) in enumerate(cleaned):
-        prefix = ("Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
+        code_mode = bool(re.search(r"(код|программ|скрипт|функци|класс|html|python|java|javascript|kotlin|sql)", question.lower()))
+        mode = "Режим: программирование\n" if code_mode else ""
+        prefix = (mode + "Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
         answer_bytes = answer.encode("utf-8")[:max_answer] + b"\n<|end|>"
         examples.append((prefix, answer_bytes))
         if index:
             previous_q, previous_a = cleaned[index - 1]
             history = "Пользователь: " + previous_q + "\nАссистент: " + previous_a + "\n"
-            contextual = (history + "Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
+            contextual = (history + mode + "Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
             examples.append((contextual, answer_bytes))
     if not examples:
         raise RuntimeError("No user/assistant dialogue pairs were parsed from corpus")
