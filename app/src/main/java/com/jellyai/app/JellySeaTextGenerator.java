@@ -21,7 +21,7 @@ import ai.onnxruntime.OrtSession;
 /** Shared recurrent byte-level Sea 1.0 inference for chat and JellyCode. */
 public final class JellySeaTextGenerator {
     private static final int MAX_NEW_BYTES = 640;
-    private static final int MAX_PROMPT_BYTES = 96;
+    private static final int MAX_PROMPT_BYTES = 192;
     private static final byte[] END_MARKER = "\n<|end|>".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_USER = "\nПользователь:".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_ASSISTANT = "\nАссистент:".getBytes(StandardCharsets.UTF_8);
@@ -36,10 +36,11 @@ public final class JellySeaTextGenerator {
 
     public String getLastError(){return lastError;}
     public JellySeaTextGenerator(Context context){this.context=context.getApplicationContext();}
-    public String generate(String prompt){return generateInternal(prompt,false);}
-    public String generateCode(String prompt){return generateInternal(prompt,true);}
+    public String generate(String prompt){return generate(prompt,"medium");}
+    public String generate(String prompt,String effort){return generateInternal(prompt,false,effort);}
+    public String generateCode(String prompt){return generateInternal(prompt,true,"medium");}
 
-    private String generateInternal(String prompt,boolean codeMode){
+    private String generateInternal(String prompt,boolean codeMode,String effort){
         lastError="";
         if(prompt==null||prompt.trim().isEmpty()){lastError="Пустой запрос.";return null;}
         try{
