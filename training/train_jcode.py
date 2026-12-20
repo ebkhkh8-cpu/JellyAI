@@ -119,28 +119,35 @@ def main():
         log("Токенизирую код…")
         # Use the raw Rust tokenizer backend directly. Stream batches to disk
         # so the full token corpus is never kept in Python RAM.
-        from tokenizers import Tokenizer
-        raw_tokenizer = Tokenizer.from_file(str(tok_dir / "tokenizer.json"))
+        # Re-open the exact BPE files produced by ByteLevelBPETokenizer.
+        # This avoids a broken/incomplete fast-tokenizer wrapper returning no IDs.
+        from tokenizers import ByteLevelBPETokenizer
+        raw_tokenizer = ByteLevelBPETokenizer(
+            vocab_file=str(tok_dir / "vocab.json"),
+            merges_file=str(tok_dir / "merges.txt")
+        )
         total_tokens = 0
         buffer = []
         with ids_file.open("wb") as out_f, corpus.open(encoding="utf-8") as f:
             for i, line in enumerate(f, 1):
                 if line.strip():
-                    buffer.extend(raw_tokenizer.encode(line).ids)
+                    encoded = raw_tokenizer.encode(line)
+                    if encoded.ids:
+                        buffer.extend(encoded.ids)
                 if len(buffer) >= 250_000:
                     arr = np.asarray(buffer, dtype=np.uint16)
                     arr.tofile(out_f)
                     total_tokens += len(arr)
                     buffer.clear()
                 if i % 10000 == 0:
-                    log(f"Строк токенизировано: {i:,} | токенов записано: {total_tokens:,}")
+                    log(f"Строк обработано: {i:,} | токенов записано: {total_tokens:,}")
             if buffer:
                 arr = np.asarray(buffer, dtype=np.uint16)
                 arr.tofile(out_f)
                 total_tokens += len(arr)
         if total_tokens == 0 or ids_file.stat().st_size == 0:
             raise RuntimeError(
-                "Токенизатор вернул 0 токенов. Файл корпуса и tokenizer.json нужно проверить."
+                "Токенизатор BPE вернул 0 токенов. Проверь vocab.json, merges.txt и корпус."
             )
         log(f"Токены готовы: {total_tokens:,}")
     if not ids_file.exists() or ids_file.stat().st_size == 0:
