@@ -1,20 +1,16 @@
-# JellyCode Mini 15M integration notes
+# Ocean 2.1 15M integration notes
 
-The Colab notebook is expected to create one checkpoint at:
+Ocean 2.1 is the central JellyAI language-model target for dialogue, general text and code. Do not describe the 15M checkpoint as code-only. Its training mix must include general text and code; instruction/dialogue fine-tuning is a separate required stage.
 
-`/content/drive/MyDrive/JellyAI/JellyCode-Mini-15M.pt`
+## AiTeach relationship
 
-The checkpoint should remain in Drive or a GitHub Release/LFS location rather than a normal source commit.
+AiTeach is the opt-in data collector and tiny on-device training experiment:
+- dialogue: user message → assistant response;
+- grammar: user-confirmed original → corrected text;
+- image: privately copied selected image → labels from on-device ML Kit recognition.
 
-Android import destination (inside app-private storage):
+The app stores these examples locally. AiTeach current CBOW trainer does not update Ocean 2.1 Transformer weights and does not train a vision model. To use the data for Ocean 2.1, build an explicit user-controlled export and a Colab fine-tuning pipeline. Never auto-upload private chat or images.
 
-`files/models/jellycode-mini/JellyCode-Mini-15M.pt`
+## Android runtime
 
-A raw PyTorch checkpoint is not directly executable by the current Android app. It must first be converted to an Android-supported inference format with the matching tokenizer/config. Do not wire the model picker to claim the model is ready until this is implemented and tested.
-
-Routing policy:
-- JellyCode and programming subtasks in Ultra/INF can use this code model after inference is implemented.
-- Ultra and INF remain orchestration capabilities, not additional trained models.
-- General chat and image recognition must use their own appropriate engines, not the code model.
-
-See `models/jellycode-mini/README.md` for the activation checklist.
+The raw .pt checkpoint is not directly loadable by the current Android app. Convert it with its tokenizer/config into a supported inference format, implement bounded local inference, then verify on-device before exposing Ocean 2.1 as ready. Ultra and INF remain tool/orchestration layers, not extra model weights.
