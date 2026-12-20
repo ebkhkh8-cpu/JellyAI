@@ -22,8 +22,8 @@ import ai.onnxruntime.OrtSession;
 public final class JellySeaTextGenerator {
     private static final int MAX_NEW_BYTES = 640;
     private static final int MAX_PROMPT_BYTES = 96;
-    private static final byte[] NEXT_USER = "\\nПользователь:".getBytes(StandardCharsets.UTF_8);
-    private static final byte[] NEXT_ASSISTANT = "\\nАссистент:".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] NEXT_USER = "\nПользователь:".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] NEXT_ASSISTANT = "\nАссистент:".getBytes(StandardCharsets.UTF_8);
     private final Context context;
     private volatile String lastError = "Генерация ещё не запускалась.";
 
@@ -49,8 +49,8 @@ public final class JellySeaTextGenerator {
                 OrtSession session=env.createSession(modelFile.getAbsolutePath(),options)){
                 String cleanPrompt=prompt.trim();
                 String prefix=codeMode
-                    ?"Пользователь: "+cleanPrompt+"\\nАссистент:"
-                    :"Пользователь: "+cleanPrompt+"\\nАссистент:";
+                    ?"Пользователь: "+cleanPrompt+"\nАссистент:"
+                    :"Пользователь: "+cleanPrompt+"\nАссистент:";
                 byte[] promptBytes=prefix.getBytes(StandardCharsets.UTF_8);
                 int start=Math.max(0,promptBytes.length-MAX_PROMPT_BYTES);
                 float[] hidden=new float[hiddenSize];
@@ -89,9 +89,9 @@ public final class JellySeaTextGenerator {
 
     private String cleanResponse(String value){
         String text=value.replace('\u0000',' ').replace("\r","").trim();
-        int user=text.indexOf("\\nПользователь:");
+        int user=text.indexOf("\nПользователь:");
         if(user>=0)text=text.substring(0,user).trim();
-        int assistant=text.indexOf("\\nАссистент:");
+        int assistant=text.indexOf("\nАссистент:");
         if(assistant>=0)text=text.substring(0,assistant).trim();
         while(text.startsWith("Ассистент:"))text=text.substring("Ассистент:".length()).trim();
         if(text.startsWith("Пользователь:"))text=text.substring("Пользователь:".length()).trim();
