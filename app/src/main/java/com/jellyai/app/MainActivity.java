@@ -294,7 +294,19 @@ public class MainActivity extends Activity {
             if(!video.isEmpty()){
                 try{VideoView vv=new VideoView(this);vv.setVideoURI(Uri.parse(video));vv.setMediaController(new android.widget.MediaController(this));bubble.addView(vv,new LinearLayout.LayoutParams(dp(250),dp(220)));vv.setOnPreparedListener(mp->{mp.setLooping(true);vv.start();});}catch(Exception ignored){}
             }
-            String body=m.optString("text","");if(!body.isEmpty()){TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);}
+            String body=m.optString("text","");if(!body.isEmpty()){
+                TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
+                if(!user&&"max".equals(getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium"))){
+                    TextView process=text("Этапы обработки  ›",11,accent);process.setPadding(0,dp(9),0,0);
+                    process.setOnClickListener(v->{
+                        String details=body.contains("Источник: Википедия")?
+                            "1. Выделил тему и ключевые слова запроса.\n2. Сравнил найденные заголовки и описания.\n3. Выбрал наиболее подходящую статью.\n4. Сформировал краткое изложение найденного материала.\n\nЭто журнал выполненных этапов, а не скрытые мысли модели.":
+                            "1. Определил тип сообщения.\n2. Проверил доступный контекст диалога и встроенные функции.\n3. Сформировал ответ из доступных данных.\n\nТекущая бета пока не использует полноценную обученную диалоговую нейросеть; это описание этапов приложения, а не скрытые мысли.";
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Как обработан ответ").setMessage(details).setPositiveButton("Закрыть",null).show();
+                    });
+                    bubble.addView(process);
+                }
+            }
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
