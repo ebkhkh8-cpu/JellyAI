@@ -227,10 +227,11 @@ public class MainActivity extends Activity {
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
-        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
-        String selectedLabel="JellyAI Sea 2.0";
+        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
+        String selectedLabel="DialogAI Beta";
         if("sea1".equals(selectedModel))selectedLabel="Jelly Sea (1)";
         else if("ocean1".equals(selectedModel))selectedLabel="JellyAI Ocean (1)";
+        else if("sea2".equals(selectedModel))selectedLabel="JellyAI Sea 2.0";
         TextView activeModel=text("✦  "+selectedLabel+"  ▾",12,accent);
         activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         activeModel.setGravity(Gravity.CENTER);
@@ -326,19 +327,22 @@ public class MainActivity extends Activity {
         JellySeaModel model=new JellySeaModel(this);
         String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
         answer=model.reply(q,selectedModel);
+        if(answer==null && "dialog_beta".equals(selectedModel)){
+            answer=new BetaDialogueEngine(this).reply(q,currentMessages());
+        }
         if(answer==null){
             searching=true;renderMessages();
             new Thread(()->{
                 String found=model.searchOnline(q);
                 runOnUiThread(()->{
                     searching=false;
-                    String result=found==null?"Я не нашла надёжную справку по этому запросу. Попробуй уточнить вопрос или проверить формулировку.":found;
-                    addMessage("assistant",result,null);speak(result);
+                    String result=found==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":found;
+                    addMessage("assistant",result,null);
                 });
             }).start();
             return;
         }
-        addMessage("assistant",answer,null);speak(answer, q.contains("прочитай")||q.contains("почитай"));
+        addMessage("assistant",answer,null);
     }
 
     private void showChats(){
