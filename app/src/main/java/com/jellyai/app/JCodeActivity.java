@@ -56,7 +56,7 @@ public class JCodeActivity extends Activity {
         header.addView(mascot,new LinearLayout.LayoutParams(dp(62),dp(62)));
         TextView title=label("JellyCode",17,FG);title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
         LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(0,-2,1);titleLp.leftMargin=dp(8);header.addView(title,titleLp);
-        modelLabel=label("JellyCode Beta  ▾",12,PURPLE);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
+        modelLabel=label("JellyCode · Sea 1.0  ▾",12,PURPLE);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
         modelLabel.setOnClickListener(v->showModelInfo());header.addView(modelLabel);
         root.addView(header,new LinearLayout.LayoutParams(-1,dp(66)));
         LinearLayout modes=new LinearLayout(this);modes.setGravity(Gravity.CENTER_VERTICAL);modes.setPadding(dp(2),dp(3),dp(2),dp(5));
@@ -111,33 +111,30 @@ public class JCodeActivity extends Activity {
     }
 
     private JSONArray loadExamples(){try{return new JSONArray(getSharedPreferences("jellycode_training",0).getString("examples","[]"));}catch(Exception e){return new JSONArray();}}
-    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode Beta. Обученные веса JellyCode 117M и совместимый токенизатор пока не подключены к Android-инференсу. Экран терминала и локальные функции работают, но это ещё не полноценная нейросеть для программирования.").setPositiveButton("ОК",null).show();}
+    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode использует ту же локальную JellyAI Sea 1.0, что и основной чат. Это экспериментальная небольшая GRU-модель, а не отдельная специализированная модель для кода. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском.").setPositiveButton("ОК",null).show();}
 
     private void send(){
         if(prompt==null)return;
         String q=prompt.getText().toString().trim();if(q.isEmpty())return;
         prompt.setText("");addTerminalLine("user",q);
         if(q.startsWith("/")){runCommand(q);return;}
-        if(looksLikeCodeTask(q)){
-            latestPrompt=q;latestCode=generateStarterCode(q);
-            addCodeBlock(latestCode);
-            addTerminalLine("system","Создан стартовый шаблон. Проверь его и адаптируй под проект — обученная генерация кода пока не подключена.");
-            saveExampleSilently(q,latestCode);
-            return;
-        }
+        final boolean codeTask=looksLikeCodeTask(q);
         String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal");
-        boolean forceSearch=getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false);
-        addTerminalLine("system",forceSearch?"Ищу информацию и проверяю найденный материал…":("Обрабатываю запрос · режим "+("deep".equals(level)?"глубокий":("fast".equals(level)?"быстрый":"обычный"))+"…"));
+        addTerminalLine("system","Запускаю общую JellyAI Sea 1.0 · режим "+("deep".equals(level)?"глубокий":("fast".equals(level)?"быстрый":"обычный"))+"…");
         new Thread(()->{
-            String answer=null;
-            try{
-                JellySeaModel model=new JellySeaModel(this);
-                answer=forceSearch?model.searchOnline(q):model.reply(q,"dialog_beta");
-                if(answer==null&&!forceSearch)answer=model.searchOnline(q);
-                if(answer==null)answer=new BetaDialogueEngine(this).reply(q,new JSONArray());
-            }catch(Exception ignored){answer="Не удалось обработать сообщение. Попробуй переформулировать вопрос.";}
-            final String result=answer;
-            runOnUiThread(()->addTerminalLine("assistant",result));
+            JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
+            String answer=codeTask?generator.generateCode(q):generator.generate(q);
+            String error=generator.getLastError();
+            runOnUiThread(()->{
+                if(answer==null){
+                    addTerminalLine("system","Sea 1.0 не смогла сформировать ответ. "+error);
+                }else if(codeTask){
+                    latestPrompt=q;latestCode=answer;
+                    addCodeBlock(answer);
+                }else{
+                    addTerminalLine("assistant",answer);
+                }
+            });
         }).start();
     }
 

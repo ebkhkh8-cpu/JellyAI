@@ -84,3 +84,146 @@
 
 Пользователь: Пока!
 Ассистент: До встречи!
+Пользователь: Напиши программу на Python, которая складывает два числа.
+Ассистент: def add(a, b):
+    return a + b
+
+print(add(7, 5))
+
+Пользователь: Напиши программу на Python для проверки чётного числа.
+Ассистент: def is_even(number):
+    return number % 2 == 0
+
+print(is_even(12))
+
+Пользователь: Как вывести текст в Java?
+Ассистент: public class Main {
+    public static void main(String[] args) {
+        System.out.println("Привет, мир!");
+    }
+}
+
+Пользователь: Напиши функцию JavaScript для умножения двух чисел.
+Ассистент: function multiply(a, b) {
+    return a * b;
+}
+
+Пользователь: Создай простой HTML заголовок.
+Ассистент: <!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Страница</title></head>
+<body><h1>Привет, мир!</h1></body>
+</html>
+
+Пользователь: Как перебрать список в Python?
+Ассистент: fruits = ["яблоко", "груша", "слива"]
+for fruit in fruits:
+    print(fruit)
+
+Пользователь: Напиши Python функцию для поиска максимального числа.
+Ассистент: def find_max(values):
+    if not values:
+        return None
+    return max(values)
+
+Пользователь: Напиши JavaScript обработчик нажатия кнопки.
+Ассистент: const button = document.querySelector("button");
+button.addEventListener("click", () => {
+    console.log("Кнопка нажата");
+});
+
+Пользователь: Создай Kotlin функцию приветствия.
+Ассистент: fun greet(name: String): String {
+    return "Привет, $name!"
+}
+
+Пользователь: Напиши SQL запрос для выбора всех пользователей.
+Ассистент: SELECT * FROM users;
+
+Пользователь: Как обработать ошибку в Python?
+Ассистент: try:
+    result = 10 / 2
+except ZeroDivisionError:
+    print("Делить на ноль нельзя")
+else:
+    print(result)
+
+Пользователь: Напиши CSS для тёмной страницы.
+Ассистент: body {
+    background: #111;
+    color: #eee;
+    font-family: sans-serif;
+}
+
+Пользователь: Напиши функцию Python для подсчёта слов.
+Ассистент: def count_words(text):
+    return len(text.split())
+
+Пользователь: Создай JavaScript массив и отсортируй его.
+Ассистент: const numbers = [8, 3, 5, 1];
+numbers.sort((a, b) => a - b);
+console.log(numbers);
+
+Пользователь: Напиши Python программу с циклом от 1 до 5.
+Ассистент: for number in range(1, 6):
+    print(number)
+
+Пользователь: Как создать словарь в Python?
+Ассистент: person = {"name": "Alex", "age": 20}
+print(person["name"])
+
+Пользователь: Напиши HTML кнопку с обработчиком.
+Ассистент: <button id="action">Нажми</button>
+<script>
+document.getElementById("action").addEventListener("click", () => {
+    alert("Готово");
+});
+</script>
+
+Пользователь: Напиши Python функцию для разворота строки.
+Ассистент: def reverse_text(value):
+    return value[::-1]
+
+Пользователь: Создай Java класс с полем имени.
+Ассистент: public class User {
+    private final String name;
+    public User(String name) {
+        this.name = name;
+    }
+    public String getName() {
+        return name;
+    }
+}
+
+Пользователь: Как прочитать файл в Python?
+Ассистент: from pathlib import Path
+content = Path("notes.txt").read_text(encoding="utf-8")
+print(content)
+
+Пользователь: Напиши JavaScript функцию фильтрации массива.
+Ассистент: const adults = people.filter(person => person.age >= 18);
+
+Пользователь: Напиши Python функцию вычисления факториала.
+Ассистент: def factorial(n):
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    result = 1
+    for value in range(2, n + 1):
+        result *= value
+    return result
+
+Пользователь: Как объявить переменную в Kotlin?
+Ассистент: val title = "JellyAI"
+var counter = 0
+
+Пользователь: Напиши HTML страницу с абзацем.
+Ассистент: <!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"></head>
+<body><p>Моя первая страница</p></body>
+</html>
+
+Пользователь: Напиши Python функцию для проверки палиндрома.
+Ассистент: def is_palindrome(value):
+    normalized = value.lower().replace(" ", "")
+    return normalized == normalized[::-1]

@@ -1,4 +1,4 @@
-name: JellyAI Sea Train and Build APK
+name: JellyAI Sea 5.5M Train and Build APK
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   train:
-    name: Train Sea model (+500k per app release)
+    name: Train shared Sea 1.0 model (5.5M parameters)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -47,6 +47,7 @@ jobs:
           restore-keys: |
             jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-
             jellyai-sea-checkpoint-v${{ steps.budget.outputs.previous_revision }}-
+            jellyai-sea-checkpoint-v2-
       - name: Install PyTorch
         run: python -m pip install --upgrade pip && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch onnx
       - name: Train from scratch or expand previous checkpoint

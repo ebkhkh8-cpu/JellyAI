@@ -102,20 +102,34 @@ def main():
     bundle={"format":"jellyai-sea-byte-gru-v1","parameters":actual,"hidden_size":hidden,
             "vocab_size":256,"context_length":seq,"model":model.state_dict(),
             "training_steps":args.steps,"seed":args.seed,
-            "note":"Experimental from-scratch byte-level GRU. Bundled weights; Android inference adapter is a separate integration step."}
+            "note":"Experimental from-scratch byte-level GRU. Bundled weights; Exports a one-token recurrent ONNX interface for Android inference."}
     torch.save(bundle,out)
     meta={k:v for k,v in bundle.items() if k!="model"}
     Path(str(out)+".json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
     print("Saved:",out,"size:",out.stat().st_size,"bytes")
     onnx_path = out.with_suffix(".onnx")
-    example = torch.randint(0, 256, (1, min(seq, 32)), dtype=torch.long)
+    class SeaStep(nn.Module):
+        def __init__(self, base):
+            super().__init__()
+            self.embedding = base.embedding
+            self.gru = base.gru
+            self.head = base.head
+        def forward(self, token, hidden_state):
+            embedded = self.embedding(token)
+            output, next_hidden = self.gru(embedded, hidden_state)
+            logits = self.head(output[:, -1, :])
+            return logits, next_hidden
+
+    step_model = SeaStep(model).eval()
+    example_token = torch.randint(0, 256, (1, 1), dtype=torch.long)
+    example_hidden = torch.zeros(1, 1, hidden, dtype=torch.float32)
     torch.onnx.export(
-        model, example, str(onnx_path),
-        input_names=["input"], output_names=["logits"],
-        dynamic_axes={"input": {1: "sequence"}, "logits": {1: "sequence"}},
+        step_model, (example_token, example_hidden), str(onnx_path),
+        input_names=["token", "hidden"],
+        output_names=["logits", "hidden_out"],
         opset_version=17, dynamo=False
     )
-    print("ONNX exported:", onnx_path, "size:", onnx_path.stat().st_size, "bytes")
+    print("Recurrent ONNX exported:", onnx_path, "size:", onnx_path.stat().st_size, "bytes")
     print("TRAINING_COMPLETE")
 
 if __name__=="__main__": main()
