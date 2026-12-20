@@ -22,12 +22,16 @@ import java.util.Set;
 public final class SafeModManager {
     public static final String FORMAT = "jellyai.mod.v1";
     public static final String CAP_EXPORT_CODE_FILE = "jcode.export_file";
+    public static final String CAP_ULTRA_PLANNER = "jellyai.ultra.planner";
+    public static final String CAP_INF_THINKING = "jellyai.infthinking.review";
     private static final int MAX_BYTES = 256 * 1024;
     private static final Set<String> ROOT_KEYS = new HashSet<>(Arrays.asList(
             "format", "id", "name", "version", "description", "capabilities"
     ));
     private static final Set<String> ALLOWED_CAPABILITIES = new HashSet<>(Arrays.asList(
-            CAP_EXPORT_CODE_FILE
+            CAP_EXPORT_CODE_FILE,
+            CAP_ULTRA_PLANNER,
+            CAP_INF_THINKING
     ));
 
     private SafeModManager() {}
