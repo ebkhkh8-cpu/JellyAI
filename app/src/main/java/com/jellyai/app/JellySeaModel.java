@@ -127,6 +127,7 @@ public class JellySeaModel {
     }
 
     public String searchOnline(String query,String effort){
+        prefs.edit().remove("last_search_thumbnail").apply();
         HttpURLConnection c=null;
         try{
             String lang=wikiLanguage(query);
@@ -160,11 +161,18 @@ public class JellySeaModel {
             if(c.getResponseCode()!=200)return null;
             JSONObject page=new JSONObject(read(c.getInputStream()));String extract=page.optString("extract","");
             if(extract.isEmpty())return null;
-            prefs.edit().putString("last_answer",extract).putString("last_search_title",title).apply();
+            JSONObject thumbnail=page.optJSONObject("thumbnail");
+            String thumbnailUrl=thumbnail==null?"":thumbnail.optString("source","");
+            prefs.edit().putString("last_answer",extract).putString("last_search_title",title)
+                    .putString("last_search_thumbnail",thumbnailUrl).apply();
             String intro=isEnglishInput(query)?"I interpreted your question as being about "+title+". Here is the relevant summary:":"Похоже, ты спрашиваешь о теме «"+title+"». Вот главное по найденной статье:";
             return intro+"\\n\\n"+extract+"\\n\\n"+(isEnglishInput(query)?"Source: Wikipedia.":"Источник: Википедия.");
         }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
+    public String lastSearchThumbnail(){
+        return prefs.getString("last_search_thumbnail","");
+    }
+
     private String read(InputStream in)throws Exception{
         StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(in,"UTF-8"))){String line;while((line=r.readLine())!=null)b.append(line);}return b.toString();
     }
