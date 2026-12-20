@@ -8,7 +8,6 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -20,7 +19,7 @@ import ai.onnxruntime.OrtSession;
 
 /** Shared recurrent byte-level Sea 1.0 inference for chat and JellyCode. */
 public final class JellySeaTextGenerator {
-    private static final int MAX_NEW_BYTES = 192;
+    private static final int MAX_NEW_BYTES = 1024;
     private static final int MAX_PROMPT_BYTES = 96;
     private final Context context;
     private volatile String lastError = "Генерация ещё не запускалась.";
@@ -80,14 +79,10 @@ public final class JellySeaTextGenerator {
                 }
 
                 ByteArrayOutputStream generated = new ByteArrayOutputStream();
-                boolean previousNewline = false;
                 for (int index = 0; index < MAX_NEW_BYTES; index++) {
                     int next = argmax(logits);
                     if (next == 0) break;
-                    if (next == 10 && !codeMode) break;
-                    if (next == 10 && previousNewline) break;
                     generated.write(next);
-                    previousNewline = next == 10;
                     StepOutput step = runStep(env, session, next, hidden, hiddenSize);
                     hidden = step.hidden;
                     logits = step.logits;
@@ -98,23 +93,19 @@ public final class JellySeaTextGenerator {
                 }
 
                 String decoded;
-                try {
-                    decoded = StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)
-                        .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
-                } catch (CharacterCodingException badUtf8) {
-                    lastError = "Модель сгенерировала некорректную последовательность UTF-8 (" + generated.size() + " байт).";
-                    return null;
-                }
+                decoded = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPLACE)
+                    .onUnmappableCharacter(CodingErrorAction.REPLACE)
+                    .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
 
                 decoded = decoded.replace('\u0000', ' ');
                 decoded = codeMode
                     ? decoded.replace("\r", "").trim()
-                    : decoded.replaceAll("\\s+", " ").trim();
+                    : decoded.replace("\r", "").trim();
 
-                if (codeMode ? decoded.length() < 8 : !isUsable(decoded)) {
-                    lastError = "Выход модели слишком короткий или повреждённый (" + decoded.length() + " символов).";
+                // Do not reject short answers: a concise reply is still a valid model output.
+                if (decoded.isEmpty()) {
+                    lastError = "Модель вернула пустой текст.";
                     return null;
                 }
                 return decoded;
@@ -174,16 +165,4 @@ public final class JellySeaTextGenerator {
         return target;
     }
 
-    private boolean isUsable(String text) {
-        if (text.length() < 18 || text.length() > 400) return false;
-        String[] words = text.split("\\s+");
-        if (words.length < 3) return false;
-        int useful = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (Character.isLetter(c) || Character.isWhitespace(c)
-                    || ",.!?:;—-()«»\"'".indexOf(c) >= 0) useful++;
-        }
-        return useful >= text.length() * 0.78;
-    }
 }

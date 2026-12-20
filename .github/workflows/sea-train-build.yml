@@ -1,4 +1,4 @@
-name: JellyAI Sea 5.5M Train and Build APK
+name: JellyAI Sea 6M Train and Build APK
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   train:
-    name: Train shared Sea 1.0 model (5.5M parameters)
+    name: Train shared Sea 1.0 model (6M parameters)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
