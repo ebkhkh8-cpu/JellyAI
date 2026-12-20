@@ -1,44 +1,39 @@
-# AiTeach training pipeline
+# AiTeach on-device training
 
-This directory is reserved for the on-device training engine and dataset tooling.
+AiTeach now has a first real, small neural-training proof of concept in the Android app.
 
-## First implementation target
+## What runs now
 
-Build a minimal, measurable proof of concept before attempting the full 40M model:
+- `AiTeachManager` schedules a first training job and a resumable periodic job.
+- WorkManager runs without network access and waits until the battery is not low.
+- `AiTeachTinyLanguageModel` starts from random weights (no pretrained model).
+- It tokenizes a small bundled Russian/English teaching corpus.
+- It trains a CBOW-style neural language model with softmax cross-entropy and SGD.
+- It updates embedding and output weights, then saves them to the app-private checkpoint:
+  `files/aiteach/checkpoints/tiny-lm-v1.bin`.
+- Later sessions load that checkpoint and continue updating the same weights.
+- Training uses only the bundled examples; private chat history is never read.
 
-1. Verify that the Android runtime can execute tensor operations on the target device.
-2. Implement a tiny decoder-only Transformer and next-token loss.
-3. Run forward pass, backward pass, optimizer step, and parameter update.
-4. Save and reload a checkpoint.
-5. Resume training and verify that the loss can decrease on a tiny synthetic dataset.
-6. Benchmark memory, tokens/second, battery use, and device temperature.
+## Important limits
 
-Only after this succeeds should model width, layer count, context length, and dataset size be increased.
+This is a tiny training proof of concept, not a ChatGPT-class Transformer. It does
+not yet replace or fine-tune the active JellyAI dialogue model, and its weights
+are not yet used to generate chat replies. The small built-in corpus teaches
+only basic local word-context patterns. It is not millions of conversations.
+The next milestone is to benchmark loss/checkpoint recovery on-device, then
+replace this POC with a compact Transformer training runtime and connect its
+weights to the actual local inference engine.
 
-## Important
+Training runs in short WorkManager sessions, not continuously. Android controls
+when background jobs execute; the 15-minute periodic interval is a minimum
+scheduling interval, not a promise of exact start times. Work waits while the
+battery is low. A falling training loss alone does not prove useful intelligence.
 
-- No Termux or Colab requirement is part of the intended user workflow.
-- Android background training must be visible and pausable.
-- Do not train on private chat history unless the user explicitly opts in.
-- A falling training loss alone does not prove useful intelligence; keep a held-out validation set.
-- Do not silently substitute pretrained third-party weights. The initial JellyCode base model is intended to start from random initialization.
-- Vision Learning is a separate image-text pipeline; text-only training does not teach image understanding.
+## Next implementation milestones
 
-The actual training engine is not implemented in this directory yet.
-
-
-## Android bootstrap status
-
-The app now calls `AiTeachManager.initialize(this)` during MainActivity startup.
-The manager enqueues a unique WorkManager bootstrap task. The worker creates
-private app-storage directories:
-
-- `files/aiteach/datasets`
-- `files/aiteach/checkpoints`
-
-It records `training_engine_pending` in the `aiteach_state` preferences.
-This is an installation/bootstrap milestone only. **It does not train model
-weights yet.** The Transformer forward/backward/optimizer implementation,
-dataset readers, resource/thermal gates, and training monitor remain future
-work. Do not display an "actively training" status until those components
-are implemented and verified.
+1. Add a visible AiTeach status/progress screen with pause/resume controls.
+2. Add thermal and free-storage safeguards and checkpoint validation.
+3. Benchmark speed, memory, battery and loss on supported phones.
+4. Implement a compact decoder-only Transformer with real backpropagation.
+5. Connect trained weights to local inference and evaluate on held-out prompts.
+6. Add a separate image-text training pipeline; text training does not teach vision.
