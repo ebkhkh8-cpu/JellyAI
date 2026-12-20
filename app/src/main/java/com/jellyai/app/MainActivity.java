@@ -324,7 +324,8 @@ public class MainActivity extends Activity {
             startImageGeneration(prompt,false);return;
         }
         JellySeaModel model=new JellySeaModel(this);
-        answer=model.reply(q);
+        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
+        answer=model.reply(q,selectedModel);
         if(answer==null){
             searching=true;renderMessages();
             new Thread(()->{
@@ -705,14 +706,42 @@ public class MainActivity extends Activity {
         if(vs.isEmpty()){Toast.makeText(this,"Русские голоса не найдены",Toast.LENGTH_LONG).show();return;}new AlertDialog.Builder(this).setTitle("Русский голос").setItems(ns.toArray(new String[0]),(d,w)->{try{tts.setVoice(vs.get(w));getSharedPreferences("jelly_settings",0).edit().putString("tts_voice",vs.get(w).getName()).apply();}catch(Exception ignored){}}).show();
     }
     private void showModelPicker(){
+        palette();
+        String[] ids={"sea1","ocean1","sea2"};
         String[] names={"Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
+        String[] details={"Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
-        int checked="sea1".equals(current)?0:("ocean1".equals(current)?1:2);
-        new AlertDialog.Builder(this).setTitle("Языковая модель").setSingleChoiceItems(names,checked,(d,w)->{
-            String id=w==0?"sea1":(w==1?"ocean1":"sea2");
-            getSharedPreferences("jelly_settings",0).edit().putString("chat_model",id).apply();
-            d.dismiss();render();
-        }).setNegativeButton("Закрыть",null).show();
+        LinearLayout panel=column();
+        panel.setPadding(dp(18),dp(12),dp(18),dp(8));
+        TextView heading=text("Выбрать модель",21,textColor);
+        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        panel.addView(heading);
+        TextView hint=text("Выбери, какое имя показывать и передавать помощнику.",12,muted);
+        LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(12);panel.addView(hint,hintLp);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
+        for(int i=0;i<ids.length;i++){
+            final String id=ids[i],name=names[i];
+            boolean active=id.equals(current);
+            LinearLayout row=new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14),dp(12),dp(12),dp(12));
+            GradientDrawable card=shape(active?(light?0xffeee0d7:0xff493b35):surface,18);
+            if(active)card.setStroke(dp(1),accent);
+            row.setBackground(card);
+            LinearLayout copy=column();
+            TextView title=text(name,15,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            TextView desc=text(details[i],12,muted);
+            copy.addView(title);LinearLayout.LayoutParams descLp=new LinearLayout.LayoutParams(-1,-2);descLp.topMargin=dp(3);copy.addView(desc,descLp);
+            row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+            TextView state=text(active?"✓":"›",21,active?accent:muted);state.setGravity(Gravity.CENTER);
+            row.addView(state,new LinearLayout.LayoutParams(dp(28),dp(32)));
+            LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(8);panel.addView(row,rowLp);
+            row.setOnClickListener(v->{
+                getSharedPreferences("jelly_settings",0).edit().putString("chat_model",id).apply();
+                dialog.dismiss();render();
+            });
+        }
+        dialog.show();
     }
 
     private String russianLabel(String label){
