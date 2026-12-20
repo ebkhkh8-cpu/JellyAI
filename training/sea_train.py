@@ -26,33 +26,31 @@ def count_params(model):
 
 def hidden_for_budget(target):
     # Parameter count for Embedding(256,256) + one-layer GRU(256,h) + Linear(h,256)
-    # = 65,792 + 1,024*h + 3*h*h.
+    # = 65,792 + 1,030*h + 3*h*h (both GRU bias vectors).
     h = max(32, int((-1024 + math.sqrt(1024**2 + 12*(target-65792))) / 6))
     candidates = range(max(16,h-3),h+5)
-    return min(candidates, key=lambda x: abs((65792+1024*x+3*x*x)-target))
+    return min(candidates, key=lambda x: abs((65792+1030*x+3*x*x)-target))
 
 def expand_from_checkpoint(model, old_state):
     new = model.state_dict()
-    if "embedding.weight" in old_state:
-        new["embedding.weight"].copy_(old_state["embedding.weight"])
-    if "head.bias" in old_state:
-        new["head.bias"].copy_(old_state["head.bias"])
-    if "head.weight" in old_state:
-        old=old_state["head.weight"]; new["head.weight"][:,:min(old.shape[1],new["head.weight"].shape[1])].copy_(old[:,:min(old.shape[1],new["head.weight"].shape[1])])
-    old_h = old_state.get("gru.weight_hh_l0", torch.empty(0)).shape[1] if "gru.weight_hh_l0" in old_state else 0
+    old_h = old_state["gru.weight_hh_l0"].shape[1] if "gru.weight_hh_l0" in old_state else 0
     new_h = model.gru.hidden_size
-    if old_h:
-        for gate in range(3):
-            old_slice=slice(gate*old_h,(gate+1)*old_h)
-            new_slice=slice(gate*new_h,gate*new_h+old_h)
-            for key in ("gru.weight_ih_l0","gru.bias_ih_l0","gru.bias_hh_l0"):
-                if key in old_state:
-                    width=min(old_state[key][old_slice].shape[-1],new[key][new_slice].shape[-1]) if old_state[key][old_slice].ndim>1 else None
-                    if width is None: new[key][new_slice].copy_(old_state[key][old_slice])
-                    else: new[key][new_slice,:width].copy_(old_state[key][old_slice,:width])
-            if "gru.weight_hh_l0" in old_state:
-                new[key if False else "gru.weight_hh_l0"][new_slice,:old_h].copy_(old_state["gru.weight_hh_l0"][old_slice,:old_h])
-        model.load_state_dict(new)
+    if not old_h:
+        return
+    copy_h = min(old_h, new_h)
+    for key in ("embedding.weight", "head.bias"):
+        if key in old_state:
+            new[key].copy_(old_state[key])
+    if "head.weight" in old_state:
+        new["head.weight"][:, :copy_h].copy_(old_state["head.weight"][:, :copy_h])
+    for gate in range(3):
+        old_rows = slice(gate * old_h, gate * old_h + copy_h)
+        new_rows = slice(gate * new_h, gate * new_h + copy_h)
+        new["gru.weight_ih_l0"][new_rows, :].copy_(old_state["gru.weight_ih_l0"][old_rows, :])
+        new["gru.weight_hh_l0"][new_rows, :copy_h].copy_(old_state["gru.weight_hh_l0"][old_rows, :copy_h])
+        new["gru.bias_ih_l0"][new_rows].copy_(old_state["gru.bias_ih_l0"][old_rows])
+        new["gru.bias_hh_l0"][new_rows].copy_(old_state["gru.bias_hh_l0"][old_rows])
+    model.load_state_dict(new)
 
 def main():
     ap=argparse.ArgumentParser()
