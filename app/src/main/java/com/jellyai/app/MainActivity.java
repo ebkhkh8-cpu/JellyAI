@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
         header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
         View headerSpacer=new View(this);header.addView(headerSpacer,new LinearLayout.LayoutParams(0,dp(48),1));
         View fresh=iconButton("plus",textColor,44,()->createChat(true));header.addView(fresh,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        View theme=iconButton(light?"moon":"sun",textColor,42,()->{light=!light;render();});header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
+        View theme=iconButton(light?"moon":"sun",textColor,42,()->{String mode=getSharedPreferences("jelly_settings",0).getString("background_mode","dark");getSharedPreferences("jelly_settings",0).edit().putString("background_mode","light".equals(mode)?"dark":"light").apply();render();});header.addView(theme,new LinearLayout.LayoutParams(dp(42),dp(44)));
         page.addView(header,new LinearLayout.LayoutParams(-1,dp(50)));
 
         contentFrame=new FrameLayout(this);
@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
         });
         box.addView(sync);
-        new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",null).show();
+        new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",(d,w)->render()).show();
     }
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
         TextView heading=text(title,13,textColor);heading.setTypeface(null,Typeface.BOLD);
