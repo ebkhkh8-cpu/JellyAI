@@ -425,7 +425,10 @@ public class MainActivity extends Activity {
         searching=true;renderMessages();
         new Thread(()->{
             JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
-            String level=prefs.getString("reasoning_level","medium");\n            if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";\n            if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";\n            String generated=generator.generate(q,level);
+            String level=prefs.getString("reasoning_level","medium");
+            if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
+            if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
+            String generated=generator.generate(q,level);
             String diagnostic=generator.getLastError();
             runOnUiThread(()->{
                 searching=false;
@@ -905,8 +908,8 @@ public class MainActivity extends Activity {
         addModCard(list,"Commands","Команды JellyCode","Команды /help, /color, /dir, /clear и /export доступны в терминале JellyCode.","ВСТРОЕННЫЕ КОМАНДЫ",false);
         boolean ultraInstalled=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER);
         boolean infInstalled=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING);
-        addModCard(list,"JellyUltraThing","Расширенный планировщик задач","Расширение ядра JellyAI. Можно установить сейчас; реальный поиск и глубокое планирование будут подключены отдельно.",ultraInstalled?"УСТАНОВЛЕН · ЭКСПЕРИМЕНТАЛЬНЫЙ":"ДОСТУПЕН ДЛЯ УСТАНОВКИ",false);
-        addModCard(list,"InfThinking","Продолжение работы над задачей","Расширение ядра JellyAI. Можно установить сейчас; автоматическая проверка и доработка появятся после подключения рабочих инструментов.",infInstalled?"УСТАНОВЛЕН · ЭКСПЕРИМЕНТАЛЬНЫЙ":"ДОСТУПЕН ДЛЯ УСТАНОВКИ",false);
+        addModCard(list,"JellyUltraThing","Расширенный планировщик задач","Расширенный режим Sea 1.0: увеличенный лимит генерации и отдельный статус обработки. Не раскрывает внутренние мысли модели.",ultraInstalled?"УСТАНОВЛЕН · ЭКСПЕРИМЕНТАЛЬНЫЙ":"ДОСТУПЕН ДЛЯ УСТАНОВКИ",false);
+        addModCard(list,"InfThinking","Продолжение работы над задачей","INF-проверка результата Sea 1.0: отклоняет пустые ответы и утечки служебных маркеров. Это проверка вывода, а не скрытая цепочка мыслей.",infInstalled?"УСТАНОВЛЕН · ЭКСПЕРИМЕНТАЛЬНЫЙ":"ДОСТУПЕН ДЛЯ УСТАНОВКИ",false);
         addModCard(list,"MyAPIKey","Доступ к API JellyAI","Требуется защищённый сервер выдачи ключей и API-шлюз. Ключи нельзя безопасно хранить в APK.","ТРЕБУЕТ СЕРВЕР",false);
         addModCard(list,"Toucher","Управление экраном","Может работать только через отдельное явное разрешение Android Accessibility и с видимым индикатором управления.","ТРЕБУЕТ ANDROID ACCESSIBILITY",false);
         File dir=new File(getFilesDir(),"mods");if(!dir.exists())dir.mkdirs();
@@ -954,7 +957,7 @@ public class MainActivity extends Activity {
         boolean installed=installable&&SafeModManager.isCapabilityEnabled(this,capability);
         String message=description+"\n\nСтатус: "+state;
         if(export)message+="\n\nУстановка включает безопасный экспорт файлов JellyCode.";
-        if(ultra||inf)message+="\n\nПлагин устанавливается в ядро JellyAI без отдельной внешней модели. Важно: сейчас устанавливается профиль расширения; его интеллектуальные функции ещё не подключены к полноценному диалоговому движку и поиску.";
+        if(ultra||inf)message+="\n\nПлагин работает локально с генерацией Sea 1.0. Ultra увеличивает лимит вывода; INF проверяет ответ на служебные маркеры и повреждённый результат. Внутренние мысли не выводятся.";
         if(name.equals("MyAPIKey")||name.equals("Toucher"))
             message+="\n\nЭтот плагин пока нельзя установить: сначала требуется отдельная безопасная интеграция.";
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setMessage(message)
