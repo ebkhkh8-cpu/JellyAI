@@ -829,12 +829,18 @@ public class MainActivity extends Activity {
         LinearLayout root=column();root.setBackgroundColor(bg);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(12),dp(16),dp(12));
         TextView back=text("‹",32,muted);back.setGravity(Gravity.CENTER);top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
-        TextView heading=text("Моды",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView heading=text("Плагины",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(44),dp(48)));root.addView(top);
-        TextView intro=text("Расширения JellyAI. Системный мод встроен в приложение и не удаляется.",13,muted);
+        TextView intro=text("Магазин расширений JellyAI Ocean 2.0. Здесь показаны доступные плагины и требования для их работы.",13,muted);
         intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
-        addModCard(list,"JellyAI Core","Начальный системный мод","Встроенные функции, интерфейс и базовая инфраструктура JellyAI.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
+        addModCard(list,"JellyAI Core","Системный компонент","Базовая инфраструктура приложения и безопасная загрузка плагинов.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
+        addModCard(list,"JellyExport","Экспорт кода в файлы","Сохраняет код из JellyCode с расширением по языку: .py, .html, .js, .java, .cpp и другие. Для активации импортируй манифест JellyExport.jmod.","ГОТОВ К УСТАНОВКЕ",false);
+        addModCard(list,"Commands","Команды JellyCode","Команды /help, /color, /dir, /clear и /export доступны в терминале JellyCode.","ВСТРОЕННЫЕ КОМАНДЫ",false);
+        addModCard(list,"JellyUltraThing","Расширенный планировщик задач","Потребует подключённую обученную модель и реальные инструменты поиска. Пока недоступен: не имитирует размышления.","ТРЕБУЕТ МОДЕЛЬ",false);
+        addModCard(list,"InfThinking","Продолжение работы над задачей","Цикл проверки результата и доработок появится после подключения модели и инструментов. Не запускает бесконечные циклы.","ТРЕБУЕТ МОДЕЛЬ",false);
+        addModCard(list,"MyAPIKey","Доступ к API JellyAI","Требуется защищённый сервер выдачи ключей и API-шлюз. Ключи нельзя безопасно хранить в APK.","ТРЕБУЕТ СЕРВЕР",false);
+        addModCard(list,"Toucher","Управление экраном","Может работать только через отдельное явное разрешение Android Accessibility и с видимым индикатором управления.","ТРЕБУЕТ ANDROID ACCESSIBILITY",false);
         File dir=new File(getFilesDir(),"mods");if(!dir.exists())dir.mkdirs();
         File[] files=dir.listFiles((d,name)->name.toLowerCase(Locale.ROOT).endsWith(".jmod"));int count=0;
         if(files!=null){Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));for(File file:files){
@@ -848,8 +854,8 @@ public class MainActivity extends Activity {
             }
         }}
         if(count==0){TextView empty=text("Нет активных модов. Импортируй .jmod-файл с разрешёнными возможностями.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
-        addSettingsAction(list,"Установить мод",".jmod · безопасный декларативный формат",()->pickModFile());
-        TextView note=text("Моды не запускают произвольный код. Приложение принимает только известные возможности из белого списка; попытки добавить скрипты, команды, сетевой доступ или менять правила безопасности отклоняются.",11,muted);
+        addSettingsAction(list,"Установить плагин",".jmod · безопасный декларативный формат",()->pickModFile());
+        TextView note=text("Плагины не запускают произвольный код. Приложение принимает только известные возможности из белого списка; неизвестные разрешения, скрипты, команды оболочки и попытки менять системные ограничения отклоняются.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
         scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
