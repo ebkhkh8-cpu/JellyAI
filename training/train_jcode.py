@@ -87,7 +87,10 @@ def main():
     p.add_argument("--steps", type=int, default=5000)
     p.add_argument("--max-mb", type=int, default=120)
     p.add_argument("--save-every", type=int, default=100)
-    p.add_argument("--seq-len", type=int, default=512)
+    p.add_argument("--seq-len", type=int, default=512,
+                   help="Размер позиционных embeddings; не менять при продолжении checkpoint.")
+    p.add_argument("--train-seq-len", type=int, default=256,
+                   help="Длина обучающего фрагмента. Можно уменьшить без изменения checkpoint.")
     p.add_argument("--batch", type=int, default=1)
     p.add_argument("--grad-accum", type=int, default=16)
     args = p.parse_args()
@@ -155,7 +158,9 @@ def main():
     if not ids_file.exists() or ids_file.stat().st_size == 0:
         raise RuntimeError("Файл tokens.bin пустой — обучение остановлено до создания модели.")
     tokens = np.memmap(ids_file, dtype=np.uint16, mode="r")
-    if len(tokens) < args.seq_len + 2:
+    if args.train_seq_len < 32 or args.train_seq_len > args.seq_len:
+        raise RuntimeError("--train-seq-len должен быть от 32 до --seq-len.")
+    if len(tokens) < args.train_seq_len + 2:
         raise RuntimeError("В корпусе недостаточно токенов.")
 
     # Validate IDs before CUDA and make the embedding table large enough.
@@ -197,8 +202,8 @@ def main():
     for step in range(start, args.steps):
         batch_x=[]; batch_y=[]
         for _ in range(args.batch):
-            ix = random.randrange(0, len(tokens)-args.seq_len-1)
-            sample = np.array(tokens[ix:ix+args.seq_len+1], dtype=np.int64)
+            ix = random.randrange(0, len(tokens)-args.train_seq_len-1)
+            sample = np.array(tokens[ix:ix+args.train_seq_len+1], dtype=np.int64)
             if sample.min() < 0 or sample.max() >= model_vocab:
                 raise RuntimeError(
                     f"ID токена вне словаря: {sample.min()}..{sample.max()}, "
