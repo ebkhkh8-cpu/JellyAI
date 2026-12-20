@@ -406,12 +406,6 @@ public class MainActivity extends Activity {
         JellySeaModel model=new JellySeaModel(this);
         String selectedModel=prefs.getString("chat_model","dialog_beta");
         answer=model.reply(q,selectedModel);
-        if(answer==null && "dialog_beta".equals(selectedModel)){
-            answer=new JellySeaTextGenerator(this).generate(q);
-        }
-        if(answer==null && "dialog_beta".equals(selectedModel)){
-            answer=new BetaDialogueEngine(this).reply(q,currentMessages());
-        }
         if(answer!=null){addMessage("assistant",answer,null);return;}
         if(normalizedQuestion.matches(".*\\b(как приготовить|как готовить|рецепт|how to cook|how to make)\\b.*") &&
                 !normalizedQuestion.matches(".*(торт|пирог|блин|пицц|паст|печень|кекс|омлет|чизкейк|шарлот|cake|pie|pancake|pizza|pasta|cookie|omelet).*")){
@@ -435,11 +429,14 @@ public class MainActivity extends Activity {
         if(answer==null){
             searching=true;renderMessages();
             new Thread(()->{
-                String found=model.searchOnline(q,prefs.getString("reasoning_level","medium"));
+                String generated=new JellySeaTextGenerator(this).generate(q);
+                if(generated==null) generated=new BetaDialogueEngine(this).reply(q,currentMessages());
+                String found=generated==null?model.searchOnline(q,prefs.getString("reasoning_level","medium")):null;
                 String photo=found==null?null:downloadSearchThumbnail(model.lastSearchThumbnail());
+                String response=generated!=null?generated:found;
                 runOnUiThread(()->{
                     searching=false;
-                    String result=found==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":found;
+                    String result=response==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":response;
                     addMessage("assistant",result,photo);
                 });
             }).start();
