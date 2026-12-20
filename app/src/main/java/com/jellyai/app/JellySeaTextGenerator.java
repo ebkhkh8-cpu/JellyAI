@@ -22,6 +22,7 @@ import ai.onnxruntime.OrtSession;
 public final class JellySeaTextGenerator {
     private static final int MAX_NEW_BYTES = 640;
     private static final int MAX_PROMPT_BYTES = 96;
+    private static final byte[] END_MARKER = "\n<|end|>".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_USER = "\nПользователь:".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_ASSISTANT = "\nАссистент:".getBytes(StandardCharsets.UTF_8);
     private final Context context;
@@ -68,7 +69,7 @@ public final class JellySeaTextGenerator {
                     if(next==0)break;
                     generated.write(next);
                     byte[] current=generated.toByteArray();
-                    if(endsWith(current,NEXT_USER)||endsWith(current,NEXT_ASSISTANT))break;
+                    if(endsWith(current,END_MARKER)||endsWith(current,NEXT_USER)||endsWith(current,NEXT_ASSISTANT))break;
                     StepOutput step=runStep(env,session,next,hidden,hiddenSize);
                     hidden=step.hidden;logits=step.logits;
                 }
@@ -89,6 +90,8 @@ public final class JellySeaTextGenerator {
 
     private String cleanResponse(String value){
         String text=value.replace('\u0000',' ').replace("\r","").trim();
+        int end=text.indexOf("\n<|end|>");
+        if(end>=0)text=text.substring(0,end).trim();
         int user=text.indexOf("\nПользователь:");
         if(user>=0)text=text.substring(0,user).trim();
         int assistant=text.indexOf("\nАссистент:");
