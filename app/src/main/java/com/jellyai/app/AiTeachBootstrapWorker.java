@@ -20,7 +20,9 @@ public final class AiTeachBootstrapWorker extends Worker {
         try {
             Context context = getApplicationContext();
             AiTeachTinyLanguageModel.TrainingResult result =
-                AiTeachTinyLanguageModel.train(context, 1);
+                String[] examples = AiTeachConversationBridge.pending(context);
+            AiTeachTinyLanguageModel.train(context, 1, examples);
+            AiTeachConversationBridge.clearPending(context);
 
             SharedPreferences prefs = context.getSharedPreferences("aiteach_state", Context.MODE_PRIVATE);
             prefs.edit()
@@ -32,6 +34,7 @@ public final class AiTeachBootstrapWorker extends Worker {
                 .putFloat("last_loss", (float) result.averageLoss)
                 .putInt("vocab_size", result.vocabSize)
                 .putString("engine", "tiny_cbow_sgd_v1")
+                .putInt("learned_dialogue_examples", examples.length)
                 .apply();
             return Result.success();
         } catch (Exception error) {
