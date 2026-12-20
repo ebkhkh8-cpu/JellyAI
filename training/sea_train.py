@@ -46,14 +46,14 @@ def expand_from_checkpoint(model, old_state):
 
 def load_dialogues(path, max_prompt=96, max_answer=287):
     raw = Path(path).read_text(encoding="utf-8")
-    pairs = re.findall(r"Пользователь:\\s*(.*?)\\nАссистент:\\s*(.*?)(?=\\nПользователь:|\\Z)", raw, re.S)
+    pairs = re.findall(r"Пользователь:\s*(.*?)\nАссистент:\s*(.*?)(?=\nПользователь:|\Z)", raw, re.S)
     examples = []
     for question, answer in pairs:
         question = " ".join(question.split()).strip()
         answer = answer.strip()
         if not question or not answer:
             continue
-        prefix = ("Пользователь: " + question + "\\nАссистент:").encode("utf-8")[-max_prompt:]
+        prefix = ("Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
         answer_bytes = answer.encode("utf-8")[:max_answer]
         if len(answer_bytes) >= 2:
             examples.append((prefix, answer_bytes))
