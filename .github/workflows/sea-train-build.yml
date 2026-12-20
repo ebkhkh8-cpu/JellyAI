@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: jellyai-sea-train-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   train:
     name: Train Sea model (+500k budget per workflow run)
