@@ -15,12 +15,14 @@ public class JellySeaModel {
     public String reply(String input){
         String original=input==null?"":input.trim(),q=norm(original);
         if(q.isEmpty())return "Напиши, что у тебя на уме. Я попробую помочь.";
-        Double n=calc(q);if(n!=null)return "Получилось: "+fmt(n)+".";
-        if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return "Привет! Рада тебя видеть в чате. Что сегодня обсудим?";
+        boolean en=isEnglishInput(original);
+        if(has(q,"попкорн","popcorn"))return popcorn(en);
+        Double n=calc(q);if(n!=null)return en?"The result is "+fmt(n)+".":"Получилось: "+fmt(n)+".";
+        if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return en?"Hi! What would you like help with?":"Привет! Что хочешь узнать?";
         if(identityIntent(q)||has(q,"как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности","who are you","what are you"))
             return "Я JellyAI Sea 2.0 — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с локальной базой знаний, озвучивать ответы и распознавать некоторые объекты на фото. В бета-версии могу создавать изображения. Я пока не большая языковая модель уровня Claude: мои ответы и распознавание ограничены подключёнными инструментами.";
-        if(has(q,"как дела","как ты","как поживаешь"))return "Всё хорошо — готова помочь 🙂 А у тебя что нового?";
-        if(has(q,"спасибо","благодарю"))return "Всегда пожалуйста! Если появится ещё вопрос — разберёмся.";
+        if(has(q,"как дела","как ты","как поживаешь"))return en?"I'm ready to help. What are you working on?":"Готова помочь. Что обсудим?";
+        if(has(q,"спасибо","благодарю","thanks","thank you"))return en?"You're welcome!":"Всегда пожалуйста!";
         String poem=poemReply(q);
         if(poem!=null){prefs.edit().putString("last_answer",poem).apply();return poem;}
         if(isCzech(q)){prefs.edit().putString("pending_topic","czech").apply();return czech();}
@@ -117,21 +119,22 @@ public class JellySeaModel {
     public String searchOnline(String query){
         HttpURLConnection c=null;
         try{
-            String api="https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(query,"UTF-8")+"&format=json&utf8=1&srlimit=1";
+            String lang=wikiLanguage(query);
+            String api="https://"+lang+".wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(query,"UTF-8")+"&format=json&utf8=1&srlimit=1";
             c=(HttpURLConnection)new URL(api).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
             c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             String json=read(c.getInputStream());JSONArray hits=new JSONObject(json).getJSONObject("query").getJSONArray("search");
             if(hits.length()==0)return null;String title=hits.getJSONObject(0).optString("title","");
             c.disconnect();c=null;
-            String url="https://ru.wikipedia.org/api/rest_v1/page/summary/"+URLEncoder.encode(title.replace(' ','_'),"UTF-8");
+            String url="https://"+lang+".wikipedia.org/api/rest_v1/page/summary/"+URLEncoder.encode(title.replace(' ','_'),"UTF-8");
             c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
             c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             JSONObject page=new JSONObject(read(c.getInputStream()));String extract=page.optString("extract","");
             if(extract.isEmpty())return null;
             prefs.edit().putString("last_answer",extract).putString("last_search_title",title).apply();
-            return "Сейчас посмотрела справку. Вот кратко про «"+title+"»:\n\n"+extract+"\n\nИсточник: Русская Википедия.";
+            return isEnglishInput(query)?"Here's a short summary of "+title+":\n\n"+extract+"\n\nSource: Wikipedia.":"Вот краткая справка про «"+title+"»:\n\n"+extract+"\n\nИсточник: Википедия.";
         }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
     private String read(InputStream in)throws Exception{
@@ -140,6 +143,20 @@ public class JellySeaModel {
     private String czech(){
         String s="Чехия (официально — Чешская Республика) — государство в Центральной Европе. Столица — Прага, государственный язык — чешский, валюта — чешская крона. Чехия не имеет выхода к морю и граничит с Германией, Польшей, Австрией и Словакией. Страна известна историческими городами, замками, университетами и промышленностью. Крупные города: Прага, Брно, Острава и Пльзень.\n\nЕсли хочешь, могу отдельно рассказать про историю, города или жизнь в Чехии.";
         prefs.edit().putString("last_answer",s).putString("pending_topic","czech").apply();return s;
+    }
+    private String popcorn(boolean en){
+        if(en)return "Here's a simple stovetop popcorn recipe:\n\n1. Add 2–3 tablespoons of neutral oil to a large pot and heat it over medium heat.\n2. Add 2–3 popcorn kernels and cover the pot.\n3. When those kernels pop, add about 1/3 cup of popcorn kernels in an even layer.\n4. Cover, leaving a tiny gap for steam, and gently shake the pot every few seconds.\n5. When popping slows to about 2 seconds between pops, remove the pot from the heat.\n6. Season with salt or melted butter and serve.\n\nBe careful when opening the lid: hot steam can escape.";
+        return "Вот простой рецепт попкорна на плите:\n\n1. Налей в большую кастрюлю 2–3 столовые ложки растительного масла и нагрей на среднем огне.\n2. Положи 2–3 зёрнышка и накрой крышкой.\n3. Когда они раскроются, добавь примерно треть стакана кукурузы для попкорна.\n4. Накрой крышкой, оставив небольшую щель для выхода пара, и время от времени осторожно встряхивай кастрюлю.\n5. Когда хлопки станут редкими — примерно раз в 2 секунды, — сними кастрюлю с огня.\n6. Добавь соль или немного растопленного масла.\n\nОткрывай крышку осторожно: из кастрюли может выйти горячий пар.";
+    }
+    private boolean isEnglishInput(String s){
+        int latin=0,cyr=0;
+        for(int i=0;i<s.length();i++){char c=s.charAt(i);if((c>='a'&&c<='z')||(c>='A'&&c<='Z'))latin++;else if((c>='а'&&c<='я')||(c>='А'&&c<='Я')||c=='ё'||c=='Ё')cyr++;}
+        return latin>cyr;
+    }
+    private String wikiLanguage(String q){
+        if(isEnglishInput(q))return "en";
+        for(int i=0;i<q.length();i++){Character.UnicodeBlock b=Character.UnicodeBlock.of(q.charAt(i));if(b==Character.UnicodeBlock.ARABIC)return "ar";if(b==Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS)return "zh";if(b==Character.UnicodeBlock.HIRAGANA||b==Character.UnicodeBlock.KATAKANA)return "ja";}
+        return "ru";
     }
     private String norm(String s){return s.toLowerCase(Locale.ROOT).replace('ё','е').replaceAll("[^\\p{L}\\p{N}+*/^().,% -]"," ").replaceAll("\\s+"," ").trim();}
     private boolean has(String q,String... a){for(String s:a)if(q.contains(s))return true;return false;}
