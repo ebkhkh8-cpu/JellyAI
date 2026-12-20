@@ -19,9 +19,8 @@ public final class AiTeachBootstrapWorker extends Worker {
     public Result doWork() {
         try {
             Context context = getApplicationContext();
-            AiTeachTinyLanguageModel.TrainingResult result =
-                String[] examples = AiTeachConversationBridge.pending(context);
-            AiTeachTinyLanguageModel.train(context, 1, examples);
+            String[] examples = AiTeachConversationBridge.pending(context);
+            AiTeachTinyLanguageModel.TrainingResult result = AiTeachTinyLanguageModel.train(context, 1, examples);
             AiTeachConversationBridge.clearPending(context);
 
             SharedPreferences prefs = context.getSharedPreferences("aiteach_state", Context.MODE_PRIVATE);
