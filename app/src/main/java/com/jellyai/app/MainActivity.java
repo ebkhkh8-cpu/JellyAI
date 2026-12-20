@@ -325,7 +325,7 @@ public class MainActivity extends Activity {
             startImageGeneration(prompt,false);return;
         }
         JellySeaModel model=new JellySeaModel(this);
-        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
+        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
         answer=model.reply(q,selectedModel);
         if(answer==null && "dialog_beta".equals(selectedModel)){
             answer=new BetaDialogueEngine(this).reply(q,currentMessages());
@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=column();
         TextView heading=text("JellyAI",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
-        TextView sub=text("Sea 2.0 · история чатов",12,muted);
+        TextView sub=text("DialogAI Beta · история чатов",12,muted);
         brand.addView(heading);brand.addView(sub);
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",28,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
@@ -674,7 +674,7 @@ public class MainActivity extends Activity {
 
     private void speak(String value){speak(value,false);}
     private void speak(String value,boolean force){
-        if((force||getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false))&&ttsReady&&value!=null&&!value.isEmpty())tts.speak(value,TextToSpeech.QUEUE_FLUSH,null,"jelly_reply");
+        // Spoken TTS is disabled in this beta; voice input remains available.
     }
     private void selectPreferredRussianVoice(){
         if(tts==null)return;String saved=getSharedPreferences("jelly_settings",0).getString("tts_voice","");
@@ -786,7 +786,6 @@ public class MainActivity extends Activity {
                     knowledge.edit().putString("image_observations",saved).apply();
                 }
                 imageAnalyzing=false;addMessage("assistant",answer,null);
-                speak(answer);
                 labeler.close();
             }).addOnFailureListener(error->{
                 String answer="Не получилось распознать эту картинку. Проверь, что изображение доступно, и попробуй ещё раз.";
