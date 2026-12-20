@@ -11,7 +11,7 @@ import android.widget.*;
 import android.text.InputType;
 
 /**
- * JCode workspace shell. The JellyCode language model is not yet trained or connected;
+ * JCode workspace shell. JellyCode weights were trained, but the model and tokenizer are not yet connected;
  * this screen deliberately reports that state instead of pretending to generate code.
  */
 public class JCodeActivity extends Activity {
@@ -60,7 +60,7 @@ public class JCodeActivity extends Activity {
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(50));rp.topMargin=dp(12);root.addView(run,rp);
         run.setOnClickListener(v->{
             if(prompt.getText().toString().trim().isEmpty()){prompt.setError("Опиши задачу");return;}
-            output.setText("Запрос сохранён в этом окне, но JellyCode 117M ещё не обучена и не подключена. Сейчас кнопка не запускает генерацию. После обучения подключим локальные веса и вывод файлов.");
+            output.setText("Запрос сохранён в этом окне, но веса JellyCode 117M ещё не подключены. Сейчас кнопка не запускает генерацию. После интеграции подключим локальные веса и вывод файлов.");
             output.setVisibility(View.VISIBLE);
         });
 
