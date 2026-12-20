@@ -97,6 +97,11 @@ public class MainActivity extends Activity {
     }
     private void addMessage(String role,String body,String image){
         try{
+            if("assistant".equals(role) && image==null && getSharedPreferences("jelly_settings",0).getBoolean("aiteach_learn_from_chat",false)){
+                JSONArray history=currentMessages();String lastUser="";
+                for(int i=history.length()-1;i>=0;i--){JSONObject item=history.optJSONObject(i);if(item!=null&&"user".equals(item.optString("role"))){lastUser=item.optString("text","");break;}}
+                if(!lastUser.trim().isEmpty()&&!body.trim().isEmpty())AiTeachConversationBridge.record(this,lastUser,body);
+            }
             JSONObject c=findChat(currentId);if(c==null)return;
             JSONArray a=c.optJSONArray("messages");if(a==null){a=new JSONArray();c.put("messages",a);}
             JSONObject m=new JSONObject();m.put("role",role);m.put("text",body);if(image!=null)m.put("image",image);a.put(m);
@@ -787,6 +792,8 @@ public class MainActivity extends Activity {
         LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(24));
         CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
+        CheckBox teachMode=new CheckBox(this);teachMode.setText("Разрешить AiTeach учиться на моих диалогах");teachMode.setTextColor(textColor);teachMode.setChecked(prefs.getBoolean("aiteach_learn_from_chat",false));teachMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("aiteach_learn_from_chat",v).apply());box.addView(teachMode);
+        TextView teachInfo=text("При включении пары «вопрос — ответ» сохраняются локально и передаются небольшому экспериментальному обучающему модулю. Данные не отправляются в интернет.",11,muted);box.addView(teachInfo);
         addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
         TextView effortInfo=text("Быстрый — меньше вариантов поиска. Medium — обычный режим. Максимум — проверяет больше результатов. Это не раскрывает скрытые мысли и не превращает текущую бета-логику в большую языковую модель.",11,muted);
         LinearLayout.LayoutParams effortInfoLp=new LinearLayout.LayoutParams(-1,-2);effortInfoLp.topMargin=dp(3);box.addView(effortInfo,effortInfoLp);
@@ -797,6 +804,7 @@ public class MainActivity extends Activity {
         addSettingsAction(box,"Выбрать голос","Настроить системный голос",()->showVoicePicker());
         addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
         addSettingsAction(box,"Выбрать модель","Переключить модель чата",()->showModelPicker());
+        addSettingsAction(box,"Google Programmable Search","Подключить Google Search API (нужны API key и Search Engine ID)",()->showGoogleSearchSetup());
         addSettingsAction(box,"Моды","Установленные расширения и системный мод JellyAI",()->showMods());
         File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
         addSettingsAction(box,"JellySea Painter (.onnx)",installedPainter.isFile()?"Установлено · "+(installedPainter.length()/1024/1024)+" МБ":"Веса ещё не установлены",()->pickPainterModel());
@@ -816,6 +824,18 @@ public class MainActivity extends Activity {
         if(win!=null){win.setBackgroundDrawable(shape(bg,0));win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
         box.setBackgroundColor(bg);
     }
+    private void showGoogleSearchSetup(){
+        SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
+        LinearLayout form=column();form.setPadding(dp(18),dp(8),dp(18),dp(4));
+        TextView info=text("Google Search API требует собственный ключ Google Programmable Search и Search Engine ID. Ключ хранится только локально на этом телефоне.",12,muted);form.addView(info);
+        EditText key=new EditText(this);key.setSingleLine(true);key.setHint("Google API key");key.setText(prefs.getString("google_search_api_key",""));form.addView(key);
+        EditText cx=new EditText(this);cx.setSingleLine(true);cx.setHint("Search Engine ID (cx)");cx.setText(prefs.getString("google_search_cx",""));form.addView(cx);
+        new AlertDialog.Builder(this).setTitle("Google Search").setView(form).setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(d,w)->{
+            prefs.edit().putString("google_search_api_key",key.getText().toString().trim()).putString("google_search_cx",cx.getText().toString().trim()).apply();
+            Toast.makeText(this,"Настройки Google Search сохранены на устройстве.",Toast.LENGTH_LONG).show();
+        }).show();
+    }
+
     private void addSettingsAction(LinearLayout parent,String title,String subtitle,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(13),dp(14),dp(13));row.setBackground(shape(surface,22));
         LinearLayout labels=column();TextView t=text(title,15,textColor);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
