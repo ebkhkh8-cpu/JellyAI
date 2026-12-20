@@ -351,7 +351,11 @@ public class MainActivity extends Activity {
                 wait.setOnClickListener(v->showSnakeGame());
                 LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(132));wp.setMargins(dp(4),dp(8),dp(4),dp(8));messageList.addView(wait,wp);
             }else{
-                TextView status=text(imageAnalyzing?"Анализирую изображение…":"Ищу информацию и проверяю материалы…",13,muted);status.setAlpha(0.88f);status.setPadding(dp(14),dp(9),dp(14),dp(9));status.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("Что делает JellyAI").setMessage(imageAnalyzing?"Анализирует прикреплённое изображение с помощью распознавания объектов.":"Выполняет сетевой поиск по доступной базе и формирует краткий ответ. Это описание этапов работы, а не скрытые мысли модели.").setPositiveButton("Понятно",null).show());messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
+                String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
+                String statusText=imageAnalyzing?"Анализирую изображение…":
+                    ("ultra".equals(level)?"Sea 1.0 · расширенный проход…":
+                    ("inf".equals(level)?"Sea 1.0 · проверяю результат…":"Sea 1.0 · анализирую запрос…"));
+                TextView status=text(statusText,13,muted);status.setAlpha(0.88f);status.setPadding(dp(14),dp(9),dp(14),dp(9));status.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("Что делает JellyAI").setMessage(imageAnalyzing?"Анализирует прикреплённое изображение с помощью распознавания объектов.":"Выполняет сетевой поиск по доступной базе и формирует краткий ответ. Это описание этапов работы, а не скрытые мысли модели.").setPositiveButton("Понятно",null).show());messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
             }
         }
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
@@ -421,7 +425,7 @@ public class MainActivity extends Activity {
         searching=true;renderMessages();
         new Thread(()->{
             JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
-            String generated=generator.generate(q);
+            String level=prefs.getString("reasoning_level","medium");\n            if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";\n            if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";\n            String generated=generator.generate(q,level);
             String diagnostic=generator.getLastError();
             runOnUiThread(()->{
                 searching=false;
