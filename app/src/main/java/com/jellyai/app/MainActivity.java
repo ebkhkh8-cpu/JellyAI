@@ -483,11 +483,13 @@ public class MainActivity extends Activity {
             if(generated!=null&&!codeRequest&&!isResponseRelevant(q,generated))
                 generated="Пока не уверена, что правильно поняла вопрос. Можешь переформулировать или добавить немного контекста?";
             if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось сформировать ответ.";
+            final String finalGenerated=generated;
+            final String finalDiagnostic=diagnostic;
             runOnUiThread(()->{
                 searching=false;generationStatus="";generationDetails="";showGenerationDetails=false;
-                String result=generated==null
-                    ?"Sea 1.0 не смогла завершить генерацию. Причина: "+diagnostic
-                    :generated;
+                String result=finalGenerated==null
+                    ?"Sea 1.0 не смогла завершить генерацию. Причина: "+finalDiagnostic
+                    :finalGenerated;
                 addMessage("assistant",result,null);
             });
         }).start();
