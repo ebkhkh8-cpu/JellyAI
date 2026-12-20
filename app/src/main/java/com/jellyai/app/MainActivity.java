@@ -58,6 +58,9 @@ public class MainActivity extends Activity {
     private boolean ttsReady=false;
     private boolean imageAnalyzing=false;
     private boolean searching=false;
+    private String generationStatus="Анализирую запрос…";
+    private String generationDetails="";
+    private boolean showGenerationDetails=false;
     private boolean imageGenerating=false;
     private boolean videoGenerating=false;
 
@@ -379,11 +382,15 @@ public class MainActivity extends Activity {
                 wait.setOnClickListener(v->showSnakeGame());
                 LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(132));wp.setMargins(dp(4),dp(8),dp(4),dp(8));messageList.addView(wait,wp);
             }else{
-                String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
-                String statusText=imageAnalyzing?"Анализирую изображение…":
-                    ("ultra".equals(level)?"Sea 1.0 · расширенный проход…":
-                    ("inf".equals(level)?"Sea 1.0 · проверяю результат…":"Sea 1.0 · анализирую запрос…"));
-                TextView status=text(statusText,13,muted);status.setAlpha(0.88f);status.setPadding(dp(14),dp(9),dp(14),dp(9));status.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("Что делает JellyAI").setMessage(imageAnalyzing?"Анализирует прикреплённое изображение с помощью распознавания объектов.":"Выполняет сетевой поиск по доступной базе и формирует краткий ответ. Это описание этапов работы, а не скрытые мысли модели.").setPositiveButton("Понятно",null).show());messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
+                String statusText=imageAnalyzing?"Анализирую изображение…":(generationStatus.isEmpty()?"Sea 1.0 работает…":generationStatus);
+                LinearLayout statusBox=column();statusBox.setPadding(dp(14),dp(9),dp(14),dp(9));
+                TextView status=text(statusText+"   "+(showGenerationDetails?"⌃":"⌄"),13,muted);status.setAlpha(0.92f);
+                statusBox.addView(status);
+                statusBox.setOnClickListener(v->{showGenerationDetails=!showGenerationDetails;renderMessages();});
+                if(showGenerationDetails&&!generationDetails.isEmpty()){
+                    TextView detail=text(generationDetails,12,muted);detail.setPadding(0,dp(8),0,dp(2));detail.setLineSpacing(dp(2),1f);statusBox.addView(detail);
+                }
+                messageList.addView(statusBox,new LinearLayout.LayoutParams(-1,-2));
             }
         }
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
@@ -436,13 +443,13 @@ public class MainActivity extends Activity {
             return;
         }
         if(prefs.getBoolean("search_mode",false)){
-            searching=true;renderMessages();
+            searching=true;generationStatus="Ищу информацию в интернете…";generationDetails="Запрос отправлен в поисковый режим. После получения источников приложение покажет найденный материал.";showGenerationDetails=false;renderMessages();
             new Thread(()->{
                 JellySeaModel searchModel=new JellySeaModel(this);
                 String found=searchModel.searchOnline(q,prefs.getString("reasoning_level","medium"));
                 String photo=found==null?null:downloadSearchThumbnail(searchModel.lastSearchThumbnail());
                 runOnUiThread(()->{
-                    searching=false;
+                    searching=false;generationStatus="";generationDetails="";
                     String result=found==null?"Поиск не нашёл подходящего материала. Попробуй уточнить запрос.":found;
                     addMessage("assistant",result,photo);
                 });
@@ -450,22 +457,40 @@ public class MainActivity extends Activity {
             return;
         }
 
-        searching=true;renderMessages();
+        String conversationContext=buildConversationContext();
+        searching=true;generationStatus="Подготавливаю модель…";generationDetails="Получаю текущий запрос и последние сообщения этого чата. Это журнал действий генератора, а не скрытая цепочка мыслей.";showGenerationDetails=false;renderMessages();
         new Thread(()->{
             JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
             String level=prefs.getString("reasoning_level","medium");
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
-            String generated=generator.generate(q,level);
+            String generated=generator.generate(q,level,conversationContext,(status,detail)->runOnUiThread(()->{
+                generationStatus=status;generationDetails=detail;renderMessages();
+            }));
             String diagnostic=generator.getLastError();
             runOnUiThread(()->{
-                searching=false;
+                searching=false;generationStatus="";generationDetails="";showGenerationDetails=false;
                 String result=generated==null
                     ?"Sea 1.0 не смогла завершить генерацию. Причина: "+diagnostic
                     :generated;
                 addMessage("assistant",result,null);
             });
         }).start();
+    }
+
+    private String buildConversationContext(){
+        JSONArray history=currentMessages();
+        ArrayList<String> lines=new ArrayList<>();
+        for(int i=history.length()-2;i>=0&&lines.size()<4;i--){
+            JSONObject item=history.optJSONObject(i);if(item==null)continue;
+            String role=item.optString("role","");String body=item.optString("text","").trim();
+            if(body.isEmpty()||(!"user".equals(role)&&!"assistant".equals(role)))continue;
+            lines.add(("user".equals(role)?"Пользователь: ":"Ассистент: ")+body);
+        }
+        Collections.reverse(lines);
+        StringBuilder out=new StringBuilder();
+        for(String line:lines){if(out.length()>0)out.append("\n");out.append(line);}
+        return out.toString();
     }
 
     private String downloadSearchThumbnail(String url){
