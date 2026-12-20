@@ -44,19 +44,21 @@ def expand_from_checkpoint(model, old_state):
         new["gru.bias_hh_l0"][new_rows].copy_(old_state["gru.bias_hh_l0"][old_rows])
     model.load_state_dict(new)
 
-def load_dialogues(path, max_prompt=192, max_answer=280):
+def load_dialogues(path, max_prompt=384, max_answer=280):
     raw = Path(path).read_text(encoding="utf-8")
     pairs = re.findall(r"Пользователь:\s*(.*?)\nАссистент:\s*(.*?)(?=\nПользователь:|\Z)", raw, re.S)
+    cleaned = [(" ".join(q.split()).strip(), a.strip()) for q, a in pairs]
+    cleaned = [(q, a) for q, a in cleaned if q and a]
     examples = []
-    for question, answer in pairs:
-        question = " ".join(question.split()).strip()
-        answer = answer.strip()
-        if not question or not answer:
-            continue
+    for index, (question, answer) in enumerate(cleaned):
         prefix = ("Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
         answer_bytes = answer.encode("utf-8")[:max_answer] + b"\n<|end|>"
-        if len(answer_bytes) >= 2:
-            examples.append((prefix, answer_bytes))
+        examples.append((prefix, answer_bytes))
+        if index:
+            previous_q, previous_a = cleaned[index - 1]
+            history = "Пользователь: " + previous_q + "\nАссистент: " + previous_a + "\n"
+            contextual = (history + "Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
+            examples.append((contextual, answer_bytes))
     if not examples:
         raise RuntimeError("No user/assistant dialogue pairs were parsed from corpus")
     return examples
