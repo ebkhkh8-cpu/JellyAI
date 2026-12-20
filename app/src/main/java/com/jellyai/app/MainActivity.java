@@ -285,10 +285,7 @@ public class MainActivity extends Activity {
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
         String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
-        String selectedLabel="JellyAI Ocean 2.0 Beta";
-        if("sea1".equals(selectedModel))selectedLabel="Jelly Sea (1)";
-        else if("ocean1".equals(selectedModel))selectedLabel="JellyAI Ocean (1)";
-        else if("sea2".equals(selectedModel))selectedLabel="JellyAI Sea 2.0";
+        String selectedLabel="JellyAI Sea 1.0";
         TextView activeModel=text("✦  "+selectedLabel+"  ▾",12,accent);
         activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         activeModel.setGravity(Gravity.CENTER);
@@ -481,7 +478,7 @@ public class MainActivity extends Activity {
         panel.setBackground(shape(bg,28));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=column();
-        TextView heading=text("JellyAI Ocean 2.0",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
+        TextView heading=text("JellyAI Sea 1.0",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
         TextView sub=text("Локальная бета · история чатов",12,muted);
         brand.addView(heading);brand.addView(sub);
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
@@ -907,7 +904,7 @@ public class MainActivity extends Activity {
         TextView back=text("‹",32,muted);back.setGravity(Gravity.CENTER);top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
         TextView heading=text("Плагины",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(44),dp(48)));root.addView(top);
-        TextView intro=text("Магазин расширений JellyAI Ocean 2.0. Здесь показаны доступные плагины и требования для их работы.",13,muted);
+        TextView intro=text("Магазин расширений JellyAI Sea 1.0. Здесь показаны доступные плагины и требования для их работы.",13,muted);
         intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
         addModCard(list,"JellyAI Core","Системный компонент","Базовая инфраструктура приложения и безопасная загрузка плагинов.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
@@ -1049,15 +1046,16 @@ public class MainActivity extends Activity {
     }
     private void showModelPicker(){
         palette();
-        ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta","sea1","ocean1","sea2"));
-        ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Ocean 2.0 Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"));
-        ArrayList<String> details=new ArrayList<>(Arrays.asList("Основной локальный чат · экспериментальная логика","Первая версия Jelly Sea","Экспериментальная Ocean","Сборка Sea 2.0"));
+        ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta"));
+        ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Sea 1.0"));
+        ArrayList<String> details=new ArrayList<>(Arrays.asList("Новая экспериментальная сборка. Обученные веса включаются в APK; подключение нейросетевого инференса ещё в разработке."));
         if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER)){ids.add("ultra");names.add("JellyUltraThing");details.add("Плагин установлен · профиль расширенного планирования (экспериментальный)");}
         if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING)){ids.add("inf");names.add("InfThinking");details.add("Плагин установлен · профиль проверки и доработки (экспериментальный)");}
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
+        if(!"dialog_beta".equals(current)){current="dialog_beta";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
         LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
         TextView heading=text("Модели JellyAI",22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
-        TextView hint=text("Выбери активный режим. Ultra и INF появляются здесь после установки соответствующих плагинов. Само переключение пока выбирает профиль, а не загружает отдельные веса нейросети.",12,muted);
+        TextView hint=text("Активная модель JellyAI Sea 1.0. Старые профили сохранены в репозитории, но скрыты из приложения. Сейчас чат использует резервный диалоговый движок; подключение новых весов к генерации ещё предстоит.",12,muted);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(14);panel.addView(hint,hintLp);
         ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,0,0,dp(4));
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
