@@ -815,6 +815,77 @@ public class MainActivity extends Activity {
         if(win!=null){win.setBackgroundDrawable(shape(bg,0));win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
         box.setBackgroundColor(bg);
     }
+    private void addSettingsAction(LinearLayout parent,String title,String subtitle,Runnable action){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(13),dp(14),dp(13));row.setBackground(shape(surface,22));
+        LinearLayout labels=column();TextView t=text(title,15,textColor);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        TextView sub=text(subtitle,12,muted);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);labels.addView(t);labels.addView(sub,sp);
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView arrow=text("›",25,muted);arrow.setGravity(Gravity.CENTER);row.addView(arrow,new LinearLayout.LayoutParams(dp(26),-2));
+        row.setOnClickListener(v->action.run());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(8);parent.addView(row,rp);
+    }
+
+    private void showMods(){
+        palette();
+        LinearLayout root=column();root.setBackgroundColor(bg);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(12),dp(16),dp(12));
+        TextView back=text("‹",32,muted);back.setGravity(Gravity.CENTER);top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
+        TextView heading=text("Моды",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(44),dp(48)));root.addView(top);
+        TextView intro=text("Расширения JellyAI. Системный мод встроен в приложение и не удаляется.",13,muted);
+        intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
+        ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
+        addModCard(list,"JellyAI Core","Начальный системный мод","Встроенные функции, интерфейс и базовая инфраструктура JellyAI.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
+        File dir=new File(getFilesDir(),"mods");if(!dir.exists())dir.mkdirs();
+        File[] files=dir.listFiles();int count=0;
+        if(files!=null){Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));for(File file:files){if(file.isFile()){addModCard(list,file.getName(),"Пользовательский мод","Файл · "+(file.length()/1024)+" КБ","УСТАНОВЛЕН",false);count++;}}}
+        if(count==0){TextView empty=text("Пока нет дополнительных модов. Установи файл расширения, чтобы он появился здесь.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
+        addSettingsAction(list,"Установить мод","Поддерживаются .onnx, .txt, .json, .zip и .jmod",()->pickModFile());
+        TextView note=text("Файлы сохраняются локально. Импорт сам по себе не запускает код и не подключает модель к чату: для каждого формата нужна отдельная интеграция.",11,muted);
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
+        scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
+        back.setOnClickListener(v->{dialog.dismiss();showSettings();});close.setOnClickListener(v->{dialog.dismiss();render();});
+        Window win=dialog.getWindow();if(win!=null){win.setBackgroundDrawableResource(android.R.color.transparent);win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
+    }
+
+    private void addModCard(LinearLayout parent,String name,String subtitle,String description,String state,boolean system){
+        LinearLayout card=column();card.setPadding(dp(16),dp(14),dp(16),dp(14));card.setBackground(shape(surface,22));
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=text(name,16,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView status=text(system?"✦":"●",16,accent);head.addView(status);card.addView(head);
+        TextView sub=text(subtitle,12,muted);LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(4);card.addView(sub,sl);
+        TextView desc=text(description,12,muted);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.topMargin=dp(8);card.addView(desc,dl);
+        TextView badge=text(state,10,accent);badge.setTypeface(null,Typeface.BOLD);LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(-1,-2);bl.topMargin=dp(10);card.addView(badge,bl);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);parent.addView(card,cp);
+    }
+
+    private void pickModFile(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/octet-stream","text/plain","application/json","application/zip"});
+        startActivityForResult(intent,PICK_MOD);
+    }
+
+    private void installMod(Uri uri){
+        try{
+            String name="extension.mod";
+            android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
+            if(cursor!=null){try{if(cursor.moveToFirst())name=cursor.getString(0);}finally{cursor.close();}}
+            String lower=name.toLowerCase(Locale.ROOT);
+            if(!(lower.endsWith(".onnx")||lower.endsWith(".txt")||lower.endsWith(".json")||lower.endsWith(".zip")||lower.endsWith(".jmod"))){
+                Toast.makeText(this,"Формат не поддерживается. Выбери ONNX, TXT, JSON, ZIP или JMOD.",Toast.LENGTH_LONG).show();return;
+            }
+            File dir=new File(getFilesDir(),"mods");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Не удалось создать папку модов");
+            String safe=name.replaceAll("[^A-Za-z0-9._-]","_");if(safe.length()>100)safe=safe.substring(safe.length()-100);
+            File target=new File(dir,safe);int suffix=1;while(target.exists()){target=new File(dir,safe+"_"+(suffix++));}
+            try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(target)){
+                if(in==null)throw new IOException("Не удалось открыть файл");
+                byte[] buffer=new byte[32768];int n;long total=0;
+                while((n=in.read(buffer))!=-1){total+=n;if(total>250L*1024*1024)throw new IOException("Максимальный размер файла — 250 МБ");out.write(buffer,0,n);}
+            }
+            if(target.length()==0){target.delete();throw new IOException("Файл пустой");}
+            Toast.makeText(this,"Мод добавлен в список: "+target.getName(),Toast.LENGTH_LONG).show();showMods();
+        }catch(Exception e){Toast.makeText(this,"Не удалось установить мод: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
         TextView heading=text(title,13,textColor);heading.setTypeface(null,Typeface.BOLD);
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(9);parent.addView(heading,hp);
