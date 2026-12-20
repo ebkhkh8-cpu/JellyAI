@@ -123,24 +123,46 @@ public class JellySeaModel {
         return reply(input)==null;
     }
     public String searchOnline(String query){
+        return searchOnline(query,"medium");
+    }
+
+    public String searchOnline(String query,String effort){
         HttpURLConnection c=null;
         try{
             String lang=wikiLanguage(query);
-            String api="https://"+lang+".wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(query,"UTF-8")+"&format=json&utf8=1&srlimit=1";
-            c=(HttpURLConnection)new URL(api).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
+            String cleaned=query.toLowerCase(Locale.ROOT).replace('ё','е')
+                    .replaceAll("(?iu)\\b(расскажи|объясни|найди|что такое|кто такой|кто такая|почему|зачем|как|где|когда|информация о|пожалуйста)\\b"," ")
+                    .replaceAll("[?!.:,]+"," ").replaceAll("\\s+"," ").trim();
+            if(cleaned.isEmpty())cleaned=query;
+            int limit="fast".equals(effort)?3:("max".equals(effort)?10:5);
+            String api="https://"+lang+".wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(cleaned,"UTF-8")+"&format=json&utf8=1&srlimit="+limit;
+            c=(HttpURLConnection)new URL(api).openConnection();c.setConnectTimeout(6500);c.setReadTimeout(8000);
             c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             String json=read(c.getInputStream());JSONArray hits=new JSONObject(json).getJSONObject("query").getJSONArray("search");
-            if(hits.length()==0)return null;String title=hits.getJSONObject(0).optString("title","");
+            if(hits.length()==0)return null;
+            String[] terms=cleaned.toLowerCase(Locale.ROOT).split(" ");
+            String title="";String snippet="";int best=-1;
+            for(int i=0;i<hits.length();i++){
+                JSONObject hit=hits.getJSONObject(i);
+                String candidate=hit.optString("title","");
+                String candidateSnippet=android.text.Html.fromHtml(hit.optString("snippet",""),android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+                String hay=(candidate+" "+candidateSnippet).toLowerCase(Locale.ROOT);
+                int score=0;
+                for(String term:terms)if(term.length()>2&&hay.contains(term))score+=candidate.toLowerCase(Locale.ROOT).contains(term)?3:1;
+                if(score>best){best=score;title=candidate;snippet=candidateSnippet;}
+            }
+            if(title.isEmpty()||best<=0)return null;
             c.disconnect();c=null;
             String url="https://"+lang+".wikipedia.org/api/rest_v1/page/summary/"+URLEncoder.encode(title.replace(' ','_'),"UTF-8");
-            c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
+            c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6500);c.setReadTimeout(8000);
             c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             JSONObject page=new JSONObject(read(c.getInputStream()));String extract=page.optString("extract","");
             if(extract.isEmpty())return null;
             prefs.edit().putString("last_answer",extract).putString("last_search_title",title).apply();
-            return isEnglishInput(query)?"Here's a short summary of "+title+":\n\n"+extract+"\n\nSource: Wikipedia.":"Вот краткая справка про «"+title+"»:\n\n"+extract+"\n\nИсточник: Википедия.";
+            String intro=isEnglishInput(query)?"I interpreted your question as being about "+title+". Here is the relevant summary:":"Похоже, ты спрашиваешь о теме «"+title+"». Вот главное по найденной статье:";
+            return intro+"\\n\\n"+extract+"\\n\\n"+(isEnglishInput(query)?"Source: Wikipedia.":"Источник: Википедия.");
         }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
     private String read(InputStream in)throws Exception{
