@@ -79,6 +79,16 @@ public final class AiTeachTinyLanguageModel {
             sentences.add(tokens);
             for (String token : tokens) counts.put(token, counts.getOrDefault(token, 0) + 1);
         }
+        // Include opt-in AiTeach examples in the vocabulary before training, rather than mapping
+        // every new dialogue/grammar/image word to <unk>.
+        if (extraExamples != null) {
+            for (String example : extraExamples) {
+                List<String> tokens = tokenize(example == null ? "" : example);
+                if (tokens.size() < 2) continue;
+                sentences.add(tokens);
+                for (String token : tokens) counts.put(token, counts.getOrDefault(token, 0) + 1);
+            }
+        }
 
         List<String> vocab = new ArrayList<>(counts.keySet());
         vocab.sort((a,b) -> {
@@ -89,13 +99,6 @@ public final class AiTeachTinyLanguageModel {
         vocab.add(0, "<unk>");
         Map<String,Integer> ids = new HashMap<>();
         for (int i=0;i<vocab.size();i++) ids.put(vocab.get(i), i);
-
-        if (extraExamples != null) {
-            for (String example : extraExamples) {
-                List<String> tokens = tokenize(example == null ? "" : example);
-                if (tokens.size() >= 2) sentences.add(tokens);
-            }
-        }
 
         int n = vocab.size();
         float[] input = new float[n * DIM];
@@ -179,13 +182,25 @@ public final class AiTeachTinyLanguageModel {
         if(!file.isFile()) return false;
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
             if(in.readInt()!=1) return false;
-            int n=in.readInt();
-            if(n!=vocab.size() || in.readInt()!=DIM) return false;
-            for(String token:vocab) if(!token.equals(in.readUTF())) return false;
-            for(int i=0;i<input.length;i++) input[i]=in.readFloat();
-            for(int i=0;i<output.length;i++) output[i]=in.readFloat();
-            for(int i=0;i<bias.length;i++) bias[i]=in.readFloat();
-            return true;
+            int oldN=in.readInt();
+            if(oldN<1 || oldN>10000 || in.readInt()!=DIM) return false;
+            List<String> oldVocab=new ArrayList<>();
+            for(int i=0;i<oldN;i++) oldVocab.add(in.readUTF());
+            float[] oldInput=new float[oldN*DIM], oldOutput=new float[oldN*DIM], oldBias=new float[oldN];
+            for(int i=0;i<oldInput.length;i++) oldInput[i]=in.readFloat();
+            for(int i=0;i<oldOutput.length;i++) oldOutput[i]=in.readFloat();
+            for(int i=0;i<oldBias.length;i++) oldBias[i]=in.readFloat();
+            Map<String,Integer> newIds=new HashMap<>();
+            for(int i=0;i<vocab.size();i++) newIds.put(vocab.get(i),i);
+            int copied=0;
+            for(int old=0;old<oldVocab.size();old++){
+                Integer now=newIds.get(oldVocab.get(old));
+                if(now==null) continue;
+                System.arraycopy(oldInput,old*DIM,input,now*DIM,DIM);
+                System.arraycopy(oldOutput,old*DIM,output,now*DIM,DIM);
+                bias[now]=oldBias[old];copied++;
+            }
+            return copied>0;
         } catch(Exception ignored) { return false; }
     }
 
