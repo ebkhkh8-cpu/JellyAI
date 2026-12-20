@@ -1034,14 +1034,14 @@ public class MainActivity extends Activity {
         palette();
         ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta"));
         ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Sea 1.0"));
-        ArrayList<String> details=new ArrayList<>(Arrays.asList("Локальная экспериментальная генерация на обученных весах Sea 1.0; резервный движок остаётся для сложных запросов."));
+        ArrayList<String> details=new ArrayList<>(Arrays.asList("Основная локальная нейросеть JellyAI Sea 1.0 · 500 тыс. параметров."));
         if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER)){ids.add("ultra");names.add("JellyUltraThing");details.add("Плагин установлен · профиль расширенного планирования (экспериментальный)");}
         if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING)){ids.add("inf");names.add("InfThinking");details.add("Плагин установлен · профиль проверки и доработки (экспериментальный)");}
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
         if(!"dialog_beta".equals(current)){current="dialog_beta";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
         LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
         TextView heading=text("Модели JellyAI",22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
-        TextView hint=text("Активная модель JellyAI Sea 1.0. Старые профили сохранены в репозитории, но скрыты из приложения. Чат пробует локальную нейросетевую генерацию Sea 1.0, а при неудаче использует резервный движок.",12,muted);
+        TextView hint=text("Активная модель JellyAI Sea 1.0. Старые профили сохранены в репозитории, но скрыты из приложения. Обычные текстовые ответы генерирует только локальная нейросеть Sea 1.0. Шаблонные резервные ответы отключены.",12,muted);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(14);panel.addView(hint,hintLp);
         ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,0,0,dp(4));
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
