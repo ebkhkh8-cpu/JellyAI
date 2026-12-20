@@ -157,7 +157,21 @@ def main():
     tokens = np.memmap(ids_file, dtype=np.uint16, mode="r")
     if len(tokens) < args.seq_len + 2:
         raise RuntimeError("В корпусе недостаточно токенов.")
-    config = GPT2Config(vocab_size=len(tokenizer), n_positions=args.seq_len,
+
+    # Validate IDs before CUDA and make the embedding table large enough.
+    token_min = int(tokens.min())
+    token_max = int(tokens.max())
+    tokenizer_vocab = int(len(tokenizer))
+    log(f"Проверка словаря: tokenizer={tokenizer_vocab}, token IDs={token_min}..{token_max}")
+    if token_min < 0:
+        raise RuntimeError("В tokens.bin обнаружены отрицательные ID токенов.")
+    model_vocab = max(tokenizer_vocab, token_max + 1)
+    if model_vocab > 65536:
+        raise RuntimeError(f"Словарь {model_vocab} превышает диапазон uint16.")
+    if model_vocab != tokenizer_vocab:
+        log(f"Размер словаря модели увеличен до {model_vocab}.")
+
+    config = GPT2Config(vocab_size=model_vocab, n_positions=args.seq_len,
         n_ctx=args.seq_len, n_embd=768, n_layer=12, n_head=12,
         bos_token_id=tokenizer.bos_token_id, eos_token_id=tokenizer.eos_token_id,
         use_cache=False)
@@ -185,6 +199,11 @@ def main():
         for _ in range(args.batch):
             ix = random.randrange(0, len(tokens)-args.seq_len-1)
             sample = np.array(tokens[ix:ix+args.seq_len+1], dtype=np.int64)
+            if sample.min() < 0 or sample.max() >= model_vocab:
+                raise RuntimeError(
+                    f"ID токена вне словаря: {sample.min()}..{sample.max()}, "
+                    f"размер словаря {model_vocab}."
+                )
             batch_x.append(sample[:-1]); batch_y.append(sample[1:])
         x=torch.tensor(np.stack(batch_x),device="cuda",dtype=torch.long)
         y=torch.tensor(np.stack(batch_y),device="cuda",dtype=torch.long)
