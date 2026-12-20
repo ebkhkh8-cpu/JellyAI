@@ -12,6 +12,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 import org.json.JSONObject;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
@@ -19,150 +20,148 @@ import ai.onnxruntime.OrtSession;
 
 /** Shared recurrent byte-level Sea 1.0 inference for chat and JellyCode. */
 public final class JellySeaTextGenerator {
-    private static final int MAX_NEW_BYTES = 1024;
+    private static final int MAX_NEW_BYTES = 640;
     private static final int MAX_PROMPT_BYTES = 96;
+    private static final byte[] NEXT_USER = "\\nПользователь:".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] NEXT_ASSISTANT = "\\nАссистент:".getBytes(StandardCharsets.UTF_8);
     private final Context context;
     private volatile String lastError = "Генерация ещё не запускалась.";
 
     private static final class StepOutput {
         final float[] logits;
         final float[] hidden;
-        StepOutput(float[] logits, float[] hidden) {
-            this.logits = logits;
-            this.hidden = hidden;
-        }
+        StepOutput(float[] logits,float[] hidden){this.logits=logits;this.hidden=hidden;}
     }
 
-    public String getLastError() { return lastError; }
+    public String getLastError(){return lastError;}
+    public JellySeaTextGenerator(Context context){this.context=context.getApplicationContext();}
+    public String generate(String prompt){return generateInternal(prompt,false);}
+    public String generateCode(String prompt){return generateInternal(prompt,true);}
 
-    public JellySeaTextGenerator(Context context) {
-        this.context = context.getApplicationContext();
-    }
-
-    public String generate(String prompt) {
-        return generateInternal(prompt, false);
-    }
-
-    public String generateCode(String prompt) {
-        return generateInternal(prompt, true);
-    }
-
-    private String generateInternal(String prompt, boolean codeMode) {
-        lastError = "";
-        if (prompt == null || prompt.trim().isEmpty()) {
-            lastError = "Пустой запрос.";
-            return null;
-        }
-        try {
-            int hiddenSize = readHiddenSize();
-            File modelFile = copyModelFromAssets();
-            OrtEnvironment env = OrtEnvironment.getEnvironment();
-            try (OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-                 OrtSession session = env.createSession(modelFile.getAbsolutePath(), options)) {
-                String prefix = codeMode
-                    ? "Пользователь: Напиши код по запросу: " + prompt.trim() + "\nАссистент:"
-                    : "Пользователь: " + prompt.trim() + "\nАссистент:";
-                byte[] promptBytes = prefix.getBytes(StandardCharsets.UTF_8);
-                int start = Math.max(0, promptBytes.length - MAX_PROMPT_BYTES);
-                float[] hidden = new float[hiddenSize];
-                float[] logits = null;
-
-                // Prefill the GRU state one byte at a time.
-                for (int i = start; i < promptBytes.length; i++) {
-                    StepOutput step = runStep(env, session, promptBytes[i] & 0xff, hidden, hiddenSize);
-                    hidden = step.hidden;
-                    logits = step.logits;
+    private String generateInternal(String prompt,boolean codeMode){
+        lastError="";
+        if(prompt==null||prompt.trim().isEmpty()){lastError="Пустой запрос.";return null;}
+        try{
+            int hiddenSize=readHiddenSize();
+            File modelFile=copyModelFromAssets();
+            OrtEnvironment env=OrtEnvironment.getEnvironment();
+            try(OrtSession.SessionOptions options=new OrtSession.SessionOptions();
+                OrtSession session=env.createSession(modelFile.getAbsolutePath(),options)){
+                String cleanPrompt=prompt.trim();
+                String prefix=codeMode
+                    ?"Пользователь: "+cleanPrompt+"\\nАссистент:"
+                    :"Пользователь: "+cleanPrompt+"\\nАссистент:";
+                byte[] promptBytes=prefix.getBytes(StandardCharsets.UTF_8);
+                int start=Math.max(0,promptBytes.length-MAX_PROMPT_BYTES);
+                float[] hidden=new float[hiddenSize];
+                float[] logits=null;
+                for(int i=start;i<promptBytes.length;i++){
+                    StepOutput step=runStep(env,session,promptBytes[i]&0xff,hidden,hiddenSize);
+                    hidden=step.hidden;logits=step.logits;
                 }
-                if (logits == null) {
-                    lastError = "Не удалось подготовить вход модели.";
-                    return null;
-                }
+                if(logits==null){lastError="Не удалось подготовить вход модели.";return null;}
 
-                ByteArrayOutputStream generated = new ByteArrayOutputStream();
-                for (int index = 0; index < MAX_NEW_BYTES; index++) {
-                    int next = argmax(logits);
-                    if (next == 0) break;
+                ByteArrayOutputStream generated=new ByteArrayOutputStream();
+                Random random=new Random();
+                for(int index=0;index<MAX_NEW_BYTES;index++){
+                    int next=sampleTopK(logits,generated,random);
+                    if(next==0)break;
                     generated.write(next);
-                    StepOutput step = runStep(env, session, next, hidden, hiddenSize);
-                    hidden = step.hidden;
-                    logits = step.logits;
+                    byte[] current=generated.toByteArray();
+                    if(endsWith(current,NEXT_USER)||endsWith(current,NEXT_ASSISTANT))break;
+                    StepOutput step=runStep(env,session,next,hidden,hiddenSize);
+                    hidden=step.hidden;logits=step.logits;
                 }
-                if (generated.size() == 0) {
-                    lastError = "Модель сразу выдала стоп-символ или пустой результат.";
-                    return null;
-                }
-
-                String decoded;
-                decoded = StandardCharsets.UTF_8.newDecoder()
+                String decoded=StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPLACE)
                     .onUnmappableCharacter(CodingErrorAction.REPLACE)
                     .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
-
-                decoded = decoded.replace('\u0000', ' ');
-                decoded = codeMode
-                    ? decoded.replace("\r", "").trim()
-                    : decoded.replace("\r", "").trim();
-
-                // Do not reject short answers: a concise reply is still a valid model output.
-                if (decoded.isEmpty()) {
-                    lastError = "Модель вернула пустой текст.";
-                    return null;
-                }
+                decoded=cleanResponse(decoded);
+                if(decoded.isEmpty()){lastError="Модель не сформировала ответ. Попробуй переформулировать запрос.";return null;}
                 return decoded;
             }
-        } catch (Exception error) {
-            String message = error.getMessage();
-            lastError = error.getClass().getSimpleName()
-                + (message == null || message.trim().isEmpty() ? "" : ": " + message);
+        }catch(Exception error){
+            String message=error.getMessage();
+            lastError=error.getClass().getSimpleName()+(message==null||message.trim().isEmpty()?"":": "+message);
             return null;
         }
     }
 
-    private StepOutput runStep(OrtEnvironment env, OrtSession session, int token,
-                               float[] hidden, int hiddenSize) throws Exception {
-        try (OnnxTensor tokenTensor = OnnxTensor.createTensor(
-                 env, LongBuffer.wrap(new long[]{token}), new long[]{1, 1});
-             OnnxTensor hiddenTensor = OnnxTensor.createTensor(
-                 env, FloatBuffer.wrap(hidden), new long[]{1, 1, hiddenSize})) {
-            Map<String, OnnxTensor> inputs = new HashMap<>();
-            inputs.put("token", tokenTensor);
-            inputs.put("hidden", hiddenTensor);
-            try (OrtSession.Result result = session.run(inputs)) {
-                float[][] logits = (float[][]) result.get(0).getValue();
-                float[][][] nextHidden = (float[][][]) result.get(1).getValue();
-                return new StepOutput(logits[0], nextHidden[0][0]);
+    private String cleanResponse(String value){
+        String text=value.replace('\u0000',' ').replace("\r","").trim();
+        int user=text.indexOf("\\nПользователь:");
+        if(user>=0)text=text.substring(0,user).trim();
+        int assistant=text.indexOf("\\nАссистент:");
+        if(assistant>=0)text=text.substring(0,assistant).trim();
+        while(text.startsWith("Ассистент:"))text=text.substring("Ассистент:".length()).trim();
+        if(text.startsWith("Пользователь:"))text=text.substring("Пользователь:".length()).trim();
+        return text;
+    }
+
+    private boolean endsWith(byte[] data,byte[] suffix){
+        if(data.length<suffix.length)return false;
+        int offset=data.length-suffix.length;
+        for(int i=0;i<suffix.length;i++)if(data[offset+i]!=suffix[i])return false;
+        return true;
+    }
+
+    private int sampleTopK(float[] logits,ByteArrayOutputStream generated,Random random){
+        final int topK=8;
+        final double temperature=0.78;
+        int[] indexes=new int[topK];
+        double[] values=new double[topK];
+        for(int i=0;i<topK;i++){indexes[i]=-1;values[i]=Double.NEGATIVE_INFINITY;}
+        for(int token=1;token<logits.length;token++){
+            double score=logits[token]/temperature;
+            byte[] recent=generated.toByteArray();
+            int repeats=0;
+            for(int j=Math.max(0,recent.length-24);j<recent.length;j++)if((recent[j]&0xff)==token)repeats++;
+            if(repeats>=3)score-=0.55*(repeats-2);
+            for(int slot=0;slot<topK;slot++){
+                if(score>values[slot]){
+                    for(int move=topK-1;move>slot;move--){values[move]=values[move-1];indexes[move]=indexes[move-1];}
+                    values[slot]=score;indexes[slot]=token;break;
+                }
+            }
+        }
+        double max=values[0],sum=0;
+        double[] weights=new double[topK];
+        for(int i=0;i<topK;i++){weights[i]=indexes[i]<0?0:Math.exp(values[i]-max);sum+=weights[i];}
+        double pick=random.nextDouble()*sum;
+        for(int i=0;i<topK;i++){pick-=weights[i];if(pick<=0&&indexes[i]>=0)return indexes[i];}
+        return indexes[0]>0?indexes[0]:0;
+    }
+
+    private StepOutput runStep(OrtEnvironment env,OrtSession session,int token,float[] hidden,int hiddenSize)throws Exception{
+        try(OnnxTensor tokenTensor=OnnxTensor.createTensor(env,LongBuffer.wrap(new long[]{token}),new long[]{1,1});
+            OnnxTensor hiddenTensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(hidden),new long[]{1,1,hiddenSize})){
+            Map<String,OnnxTensor> inputs=new HashMap<>();
+            inputs.put("token",tokenTensor);inputs.put("hidden",hiddenTensor);
+            try(OrtSession.Result result=session.run(inputs)){
+                float[][] logits=(float[][])result.get(0).getValue();
+                float[][][] nextHidden=(float[][][])result.get(1).getValue();
+                return new StepOutput(logits[0],nextHidden[0][0]);
             }
         }
     }
 
-    private int argmax(float[] values) {
-        int best = 0;
-        for (int i = 1; i < values.length; i++) {
-            if (values[i] > values[best]) best = i;
-        }
-        return best;
-    }
-
-    private int readHiddenSize() throws Exception {
-        try (InputStream in = context.getAssets().open("models/sea_model_latest.pt.json");
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+    private int readHiddenSize()throws Exception{
+        try(InputStream in=context.getAssets().open("models/sea_model_latest.pt.json");
+            ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buffer=new byte[4096];int count;
+            while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
             return new JSONObject(out.toString("UTF-8")).getInt("hidden_size");
         }
     }
 
-    private File copyModelFromAssets() throws Exception {
-        File target = new File(context.getCacheDir(), "sea_model_latest.onnx");
-        try (InputStream in = context.getAssets().open("models/sea_model_latest.onnx");
-             FileOutputStream out = new FileOutputStream(target, false)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+    private File copyModelFromAssets()throws Exception{
+        File target=new File(context.getCacheDir(),"sea_model_latest.onnx");
+        try(InputStream in=context.getAssets().open("models/sea_model_latest.onnx");
+            FileOutputStream out=new FileOutputStream(target,false)){
+            byte[] buffer=new byte[8192];int read;
+            while((read=in.read(buffer))!=-1)out.write(buffer,0,read);
             out.flush();
         }
         return target;
     }
-
 }
