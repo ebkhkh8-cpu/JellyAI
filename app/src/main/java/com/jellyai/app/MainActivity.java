@@ -711,10 +711,10 @@ public class MainActivity extends Activity {
     }
     private void showModelPicker(){
         palette();
-        String[] ids={"sea1","ocean1","sea2"};
-        String[] names={"Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
-        String[] details={"Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
-        String current=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
+        String[] ids={"dialog_beta","sea1","ocean1","sea2"};
+        String[] names={"DialogAI Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
+        String[] details={"Локальные разговоры без обучения · экспериментальная версия","Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
+        String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
         LinearLayout panel=column();
         panel.setPadding(dp(18),dp(12),dp(18),dp(8));
         TextView heading=text("Выбрать модель",21,textColor);
