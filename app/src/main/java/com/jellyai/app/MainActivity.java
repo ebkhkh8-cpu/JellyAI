@@ -227,7 +227,11 @@ public class MainActivity extends Activity {
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
-        TextView activeModel=text("✦  JellyAI  ▾",12,accent);
+        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
+        String selectedLabel="JellyAI Sea 2.0";
+        if("sea1".equals(selectedModel))selectedLabel="Jelly Sea (1)";
+        else if("ocean1".equals(selectedModel))selectedLabel="JellyAI Ocean (1)";
+        TextView activeModel=text("✦  "+selectedLabel+"  ▾",12,accent);
         activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         activeModel.setGravity(Gravity.CENTER);
         activeModel.setPadding(dp(13),dp(8),dp(13),dp(8));
@@ -701,20 +705,14 @@ public class MainActivity extends Activity {
         if(vs.isEmpty()){Toast.makeText(this,"Русские голоса не найдены",Toast.LENGTH_LONG).show();return;}new AlertDialog.Builder(this).setTitle("Русский голос").setItems(ns.toArray(new String[0]),(d,w)->{try{tts.setVoice(vs.get(w));getSharedPreferences("jelly_settings",0).edit().putString("tts_voice",vs.get(w).getName()).apply();}catch(Exception ignored){}}).show();
     }
     private void showModelPicker(){
-        String[] names={"JellyAI Sea 2.0 · чат","JellySea Painter · генерация изображений","JellyCode · программирование"};
-        new AlertDialog.Builder(this).setTitle("Выбрать модель").setItems(names,(d,w)->{
-            SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
-            if(w==0){
-                prefs.edit().putString("model","sea2").apply();
-                Toast.makeText(this,"Выбрана JellyAI Sea 2.0",Toast.LENGTH_SHORT).show();
-            }else if(w==1){
-                prefs.edit().putString("model","painter").apply();
-                Toast.makeText(this,"JellySea Painter выбрана. Генератор пока открывается через меню создания изображения.",Toast.LENGTH_LONG).show();
-            }else{
-                prefs.edit().putString("model","jcode").apply();
-                startActivity(new Intent(this,JCodeActivity.class));
-            }
-        }).show();
+        String[] names={"Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
+        String current=getSharedPreferences("jelly_settings",0).getString("chat_model","sea2");
+        int checked="sea1".equals(current)?0:("ocean1".equals(current)?1:2);
+        new AlertDialog.Builder(this).setTitle("Языковая модель").setSingleChoiceItems(names,checked,(d,w)->{
+            String id=w==0?"sea1":(w==1?"ocean1":"sea2");
+            getSharedPreferences("jelly_settings",0).edit().putString("chat_model",id).apply();
+            d.dismiss();render();
+        }).setNegativeButton("Закрыть",null).show();
     }
 
     private String russianLabel(String label){
