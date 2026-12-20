@@ -189,8 +189,8 @@ public class JCodeActivity extends Activity {
     private String codeExtension(){
         String q=latestPrompt==null?"":latestPrompt.toLowerCase(java.util.Locale.ROOT);
         if(q.contains("html")||q.contains("сайт")||q.contains("веб"))return ".html";
-        if(q.contains("java")||q.contains("android"))return ".java";
         if(q.contains("javascript")||q.contains(" js"))return ".js";
+        if(q.contains("java")||q.contains("android"))return ".java";
         if(q.contains("c++")||q.contains("cpp"))return ".cpp";
         return ".py";
     }
