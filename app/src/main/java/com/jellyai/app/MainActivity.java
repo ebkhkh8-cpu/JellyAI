@@ -778,7 +778,13 @@ public class MainActivity extends Activity {
     }
     private void showSettings(){
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
-        LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));
+        LinearLayout page=column();page.setBackgroundColor(bg);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(10),dp(16),dp(10));
+        TextView pageTitle=text("Настройки",24,textColor);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        top.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));page.addView(top);
+        ScrollView settingsScroll=new ScrollView(this);settingsScroll.setFillViewport(false);
+        LinearLayout box=column();box.setPadding(dp(20),dp(8),dp(20),dp(24));
         CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
         CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
         addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
