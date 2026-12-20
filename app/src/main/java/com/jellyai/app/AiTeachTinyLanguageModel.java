@@ -10,7 +10,7 @@ import java.util.*;
  * This is genuine gradient-based training (cross-entropy + SGD), but it is
  * intentionally small and is NOT a ChatGPT-class Transformer. It learns local
  * word-context statistics from the bundled public-domain-style teaching
- * examples only. It never reads private chats.
+ * examples only, plus dialogue examples explicitly opted into by the user.
  */
 public final class AiTeachTinyLanguageModel {
     private static final int DIM = 24;
