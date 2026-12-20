@@ -76,7 +76,18 @@ public final class AiTeachConversationBridge {
                 for (int i = items.length() - 100; i < items.length(); i++) trimmed.put(items.get(i));
                 items = trimmed;
             }
-            store.edit().putString(KEY, items.toString()).apply(); schedule(context);
+            store.edit().putString(KEY, items.toString()).apply();
+            SharedPreferences archive = context.getSharedPreferences("aiteach_dataset", 0);
+            JSONArray all;
+            try { all = new JSONArray(archive.getString(KEY, "[]")); } catch (Exception e) { all = new JSONArray(); }
+            all.put(new JSONObject(item.toString()));
+            while (all.length() > 1000) {
+                JSONArray trimmed = new JSONArray();
+                for (int i = all.length() - 1000; i < all.length(); i++) trimmed.put(all.get(i));
+                all = trimmed;
+            }
+            archive.edit().putString(KEY, all.toString()).apply();
+            schedule(context);
         } catch (Exception ignored) {}
     }
 
@@ -99,10 +110,16 @@ public final class AiTeachConversationBridge {
 
     public static synchronized void clearAll(Context context) {
         clearPending(context);
+        context.getSharedPreferences("aiteach_dataset", 0).edit().clear().apply();
         File images = new File(context.getFilesDir(), "aiteach/images"); File[] files = images.listFiles();
         if (files != null) for (File file : files) if (file.isFile()) file.delete();
         context.getSharedPreferences("aiteach_state", 0).edit().clear().apply();
         deleteTree(new File(context.getFilesDir(), "aiteach/checkpoints"));
+    }
+
+    static synchronized JSONArray dataset(Context context) {
+        try { return new JSONArray(context.getSharedPreferences("aiteach_dataset", 0).getString(KEY, "[]")); }
+        catch (Exception e) { return new JSONArray(); }
     }
 
     private static void deleteTree(File file) {
