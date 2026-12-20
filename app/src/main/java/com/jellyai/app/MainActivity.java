@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        AiTeachManager.initialize(this);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         android.content.SharedPreferences settings=getSharedPreferences("jelly_settings",0);
         if(!settings.getBoolean("dialog_beta_migrated",false)){
