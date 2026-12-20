@@ -323,7 +323,7 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=column();
         TextView heading=text("JellyAI",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
-        TextView sub=text("Ocean (1) · история чатов",12,muted);
+        TextView sub=text("Sea 2.0 · история чатов",12,muted);
         brand.addView(heading);brand.addView(sub);
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",28,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
@@ -678,7 +678,7 @@ public class MainActivity extends Activity {
         try{for(android.speech.tts.Voice v:tts.getVoices())if("ru".equals(v.getLocale().getLanguage())){vs.add(v);ns.add(v.getName());}}catch(Exception ignored){}
         if(vs.isEmpty()){Toast.makeText(this,"Русские голоса не найдены",Toast.LENGTH_LONG).show();return;}new AlertDialog.Builder(this).setTitle("Русский голос").setItems(ns.toArray(new String[0]),(d,w)->{try{tts.setVoice(vs.get(w));getSharedPreferences("jelly_settings",0).edit().putString("tts_voice",vs.get(w).getName()).apply();}catch(Exception ignored){}}).show();
     }
-    private void showModelPicker(){new AlertDialog.Builder(this).setTitle("Модель").setSingleChoiceItems(new String[]{"JellyAI Ocean (1) — локальная","Другие модели — пока не подключены"},0,(d,w)->{if(w==0){getSharedPreferences("jelly_settings",0).edit().putString("model","ocean").apply();d.dismiss();}else Toast.makeText(this,"Для другой модели нужен отдельный ИИ-движок или API. Сейчас его нет в приложении.",Toast.LENGTH_LONG).show();}).setNegativeButton("Закрыть",null).show();}
+    private void showModelPicker(){new AlertDialog.Builder(this).setTitle("Модель").setSingleChoiceItems(new String[]{"JellyAI Sea 2.0 — локальная","Другие модели — пока не подключены"},0,(d,w)->{if(w==0){getSharedPreferences("jelly_settings",0).edit().putString("model","sea2").apply();d.dismiss();}else Toast.makeText(this,"Для другой модели нужен отдельный ИИ-движок или API. Сейчас его нет в приложении.",Toast.LENGTH_LONG).show();}).setNegativeButton("Закрыть",null).show();}
 
     private String russianLabel(String label){
         String x=label.toLowerCase(Locale.ROOT);
