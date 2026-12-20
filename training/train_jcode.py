@@ -12,7 +12,10 @@ def prepare_corpus(out_dir: Path, max_mb: int):
         log(f"Использую готовый корпус: {corpus.stat().st_size/1024/1024:.1f} MB")
         return corpus
     from datasets import load_dataset
-    candidates = ["bigcode/the-stack-smol", "codeparrot/github-code"]
+    # Both original sources were unsuitable here: The Stack Smol is gated,
+    # and codeparrot/github-code relies on a removed dataset loading script.
+    # This mirror is published as Parquet and works with current datasets.
+    candidates = ["macrocosm-os/code-parrot-github-code", "sci-datasets/sci-code"]
     ds = None
     last = None
     for name in candidates:
@@ -36,6 +39,34 @@ def prepare_corpus(out_dir: Path, max_mb: int):
                 continue
             code = row.get("content", row.get("code", row.get("text", "")))
             if not isinstance(code, str) or len(code.strip()) < 80:
+                continue
+            # Keep the requested languages when the dataset provides a path
+            # instead of a language column.
+            if not lang:
+                path = str(row.get("path", "")).lower()
+                ext = Path(path).suffix
+                ext_to_lang = {
+                    ".py": "python", ".java": "java", ".js": "javascript",
+                    ".jsx": "javascript", ".ts": "typescript", ".tsx": "typescript",
+                    ".cpp": "c++", ".cc": "c++", ".cxx": "c++",
+                    ".hpp": "c++", ".h": "c", ".c": "c",
+                }
+                inferred = ext_to_lang.get(ext, "")
+                if inferred and not any(x in inferred for x in allowed):
+                    continue
+                if path and not inferred:
+                    continue
+            # Avoid training on rows explicitly marked with restrictive or
+            # unknown licenses; retain common permissive licenses only.
+            license_name = str(row.get("license", "")).lower()
+            if license_name and license_name not in {
+                "mit", "isc", "apache-2.0", "bsd-2-clause", "bsd-3-clause",
+                "cc0-1.0", "unlicense"
+            }:
+                continue
+            if not license_name and "macrocosm-os" in name:
+                continue
+            if "-----begin " in code.lower() and "private key-----" in code.lower():
                 continue
             code = code.replace("\x00", "")[:12000]
             f.write(code.replace("\r", "") + "\n\n")
