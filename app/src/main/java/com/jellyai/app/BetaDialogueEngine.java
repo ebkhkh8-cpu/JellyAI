@@ -29,13 +29,13 @@ public final class BetaDialogueEngine {
         String answer;
 
         if (contains(q, "привет", "здравствуй", "доброе утро", "добрый вечер", "хай", "hello", "hi", "hey")) {
-            answer = en ? "Hi! I'm JellyAI DialogAI Beta. What would you like to talk about?" :
-                    "Привет! Я JellyAI DialogAI Beta. О чём поговорим?";
+            answer = en ? "Hi! I'm JellyAI Ocean 2.0 Beta. What would you like to talk about?" :
+                    "Привет! Я JellyAI Ocean 2.0 Beta. О чём поговорим?";
         } else if (contains(q, "как дела", "как ты", "как поживаешь", "how are you")) {
             answer = en ? "I'm working normally and ready to chat. What are you thinking about?" :
                     "Всё работает 🙂 Готова поговорить. Что у тебя нового?";
         } else if (contains(q, "кто ты", "как тебя зовут", "что ты умеешь", "who are you", "what can you do")) {
-            answer = "Я JellyAI DialogAI Beta — ранний локальный режим разговоров. Сейчас я использую простую встроенную логику, память последних реплик и базовые знания. Обученные диалоговые веса ещё не подключены.";
+            answer = "Я JellyAI Ocean 2.0 Beta — ранний локальный режим разговоров. Сейчас я использую простую встроенную логику, память последних реплик и базовые знания. Обученные диалоговые веса ещё не подключены.";
         } else if (contains(q, "спасибо", "благодарю", "thanks", "thank you")) {
             answer = en ? "You're welcome! What else can I help with?" : "Пожалуйста! Что ещё обсудим?";
         } else if (contains(q, "расскажи подробнее", "подробнее", "продолжай", "объясни дальше", "tell me more", "go on")) {
