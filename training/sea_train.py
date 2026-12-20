@@ -44,7 +44,7 @@ def expand_from_checkpoint(model, old_state):
         new["gru.bias_hh_l0"][new_rows].copy_(old_state["gru.bias_hh_l0"][old_rows])
     model.load_state_dict(new)
 
-def load_dialogues(path, max_prompt=96, max_answer=280):
+def load_dialogues(path, max_prompt=192, max_answer=280):
     raw = Path(path).read_text(encoding="utf-8")
     pairs = re.findall(r"Пользователь:\s*(.*?)\nАссистент:\s*(.*?)(?=\nПользователь:|\Z)", raw, re.S)
     examples = []
@@ -93,7 +93,7 @@ def main():
 
     optimizer=torch.optim.AdamW(model.parameters(),lr=0.00035,weight_decay=0.01)
     model.train()
-    max_len=384
+    max_len=512
     batch=8
     for step in range(args.steps):
         chosen=[random.choice(examples) for _ in range(batch)]
@@ -122,7 +122,7 @@ def main():
     model.eval()
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
     bundle={"format":"jellyai-sea-byte-gru-v2","parameters":actual,"hidden_size":hidden,
-            "vocab_size":256,"context_length":96,"model":model.state_dict(),
+            "vocab_size":256,"context_length":192,"model":model.state_dict(),
             "training_steps":args.steps,"dialogue_examples":len(examples),"seed":args.seed,
             "note":"Experimental byte-level GRU trained with loss masked to assistant responses. Not a ChatGPT-scale model."}
     torch.save(bundle,out)
