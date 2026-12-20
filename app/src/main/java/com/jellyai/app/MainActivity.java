@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
         String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
-        String selectedLabel="DialogAI Beta";
+        String selectedLabel="JellyAI Ocean 2.0 Beta";
         if("sea1".equals(selectedModel))selectedLabel="Jelly Sea (1)";
         else if("ocean1".equals(selectedModel))selectedLabel="JellyAI Ocean (1)";
         else if("sea2".equals(selectedModel))selectedLabel="JellyAI Sea 2.0";
@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
         modelBar.addView(activeModel,new LinearLayout.LayoutParams(-2,dp(36)));
         View barSpacer=new View(this);
         modelBar.addView(barSpacer,new LinearLayout.LayoutParams(0,dp(1),1));
-        TextView jcode=text("‹/›  JCode",12,textColor);
+        TextView jcode=text("‹/›  JellyCode",12,textColor);
         jcode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         jcode.setGravity(Gravity.CENTER);
         jcode.setPadding(dp(14),dp(8),dp(14),dp(8));
@@ -356,8 +356,8 @@ public class MainActivity extends Activity {
         panel.setBackground(shape(bg,0));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=column();
-        TextView heading=text("JellyAI",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
-        TextView sub=text("DialogAI Beta · история чатов",12,muted);
+        TextView heading=text("JellyAI Ocean 2.0",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
+        TextView sub=text("Локальная бета · история чатов",12,muted);
         brand.addView(heading);brand.addView(sub);
         top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",28,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
@@ -367,7 +367,7 @@ public class MainActivity extends Activity {
         LinearLayout actions=column();
         addMenuRow(actions,"plus","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
         addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
-        addMenuRow(actions,"code","JCode — помощник программиста","Отдельное пространство для работы с кодом",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,JCodeActivity.class));});
+        addMenuRow(actions,"code","JellyCode — помощник программиста","Локальные заготовки кода и сбор примеров для обучения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,JCodeActivity.class));});
         addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
         addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
         addMenuRow(actions,"image","Создать изображение · бета","Нарисовать картинку по описанию",()->{((AlertDialog)panel.getTag()).dismiss();showImageGenerator();});
@@ -716,15 +716,15 @@ public class MainActivity extends Activity {
     private void showModelPicker(){
         palette();
         String[] ids={"dialog_beta","sea1","ocean1","sea2"};
-        String[] names={"DialogAI Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
-        String[] details={"Локальные разговоры без обучения · экспериментальная версия","Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
+        String[] names={"JellyAI Ocean 2.0 Beta","Jelly Sea (1)","JellyAI Ocean (1)","JellyAI Sea 2.0"};
+        String[] details={"Основной чат · локальная бета без обученных диалоговых весов","Первая версия Jelly Sea","Экспериментальная Ocean","Основная сборка Sea 2.0"};
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
         LinearLayout panel=column();
         panel.setPadding(dp(18),dp(12),dp(18),dp(8));
         TextView heading=text("Выбрать модель",21,textColor);
         heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         panel.addView(heading);
-        TextView hint=text("Выбери, какое имя показывать и передавать помощнику.",12,muted);
+        TextView hint=text("Выбери режим чата. Ocean 2.0 Beta пока работает на встроенной логике; обученная нейросеть ещё не подключена.",12,muted);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(12);panel.addView(hint,hintLp);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
         for(int i=0;i<ids.length;i++){
