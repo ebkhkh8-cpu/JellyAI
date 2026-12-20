@@ -442,6 +442,14 @@ public class MainActivity extends Activity {
             addMessage("assistant","Я не могу давать инструкции по изготовлению алкогольных напитков. Могу вместо этого рассказать об истории виноградарства, выращивании винограда или безалкогольных напитках.",null);
             return;
         }
+        String arithmetic=SeaArithmetic.tryAnswer(q);
+        if(arithmetic!=null){addMessage("assistant",arithmetic,null);return;}
+        if(looksLikeKeyboardMash(q)){
+            String response=wasPreviousKeyboardMash()
+                ?"АОВОЫРЛВЬВИВГВУБ ✅🕸️🐍🤣💀👌 Кажется, мы уже официально общаемся на языке клавиатуры."
+                :"Похоже, клавиатура живёт своей жизнью 😅 Ты хотел что-то написать?";
+            addMessage("assistant",response,null);return;
+        }
         if(prefs.getBoolean("search_mode",false)){
             searching=true;generationStatus="Ищу информацию в интернете…";generationDetails="Запрос отправлен в поисковый режим. После получения источников приложение покажет найденный материал.";showGenerationDetails=false;renderMessages();
             new Thread(()->{
@@ -464,10 +472,15 @@ public class MainActivity extends Activity {
             String level=prefs.getString("reasoning_level","medium");
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
-            String generated=generator.generate(q,level,conversationContext,(status,detail)->runOnUiThread(()->{
-                generationStatus=status;generationDetails=detail;renderMessages();
-            }));
+            boolean codeRequest=isCodeRequest(q);
+            String generated=codeRequest
+                ?generator.generateCode(q)
+                :generator.generate(q,level,conversationContext,(status,detail)->runOnUiThread(()->{
+                    generationStatus=status;generationDetails=detail;renderMessages();
+                }));
             String diagnostic=generator.getLastError();
+            if(generated!=null&&!codeRequest&&!isResponseRelevant(q,generated))generated=null;
+            if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось уверенно связать ответ с вопросом.";
             runOnUiThread(()->{
                 searching=false;generationStatus="";generationDetails="";showGenerationDetails=false;
                 String result=generated==null
@@ -491,6 +504,53 @@ public class MainActivity extends Activity {
         StringBuilder out=new StringBuilder();
         for(String line:lines){if(out.length()>0)out.append("\n");out.append(line);}
         return out.toString();
+    }
+
+    private boolean isCodeRequest(String q){
+        String s=q.toLowerCase(Locale.ROOT);
+        return s.matches("(?s).*(напиши|создай|сделай|покажи|сгенерируй|исправь|допиши).*(код|программ|скрипт|функци|класс|html|python|java|javascript|kotlin|sql).*")
+            ||s.matches("(?s).*(код|программ|скрипт|функци|класс|html|python|java|javascript|kotlin|sql).*(напиши|создай|сделай|покажи|сгенерируй|исправь|допиши).*");
+    }
+
+    private boolean looksLikeKeyboardMash(String q){
+        String s=q.toLowerCase(Locale.ROOT).replaceAll("[^а-яёa-z]","");
+        if(s.length()<10)return false;
+        for(int n=2;n<=3;n++){
+            for(int i=0;i+n<=s.length();i++){
+                String part=s.substring(i,i+n);int count=0;
+                for(int j=0;j+n<=s.length();j++)if(s.regionMatches(j,part,0,n))count++;
+                if(count>=3&&s.length()>=n*4)return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean wasPreviousKeyboardMash(){
+        JSONArray messages=currentMessages();
+        for(int i=messages.length()-2;i>=0;i--){
+            JSONObject item=messages.optJSONObject(i);
+            if(item!=null&&"user".equals(item.optString("role"))){
+                String prior=item.optString("text","");
+                if(prior.trim().isEmpty())continue;
+                return looksLikeKeyboardMash(prior);
+            }
+        }
+        return false;
+    }
+
+    private boolean isResponseRelevant(String question,String answer){
+        String q=question.toLowerCase(Locale.ROOT).replace('ё','е');
+        if(q.matches("(?s).*(привет|здравствуй|ура|спасибо|хорошо|ладно|пока|ты работаешь|как дела).*"))return true;
+        String a=answer.toLowerCase(Locale.ROOT).replace('ё','е');
+        String[] words=q.replaceAll("[^а-яa-z0-9]+"," ").trim().split("\\s+");
+        int checked=0;
+        for(String word:words){
+            if(word.length()<4||word.matches("что|когда|почему|зачем|какой|какая|какие|расскажи|объясни|можешь|пожалуйста|сделай|напиши|покажи|такое|будет|мне|тебе|это|есть|для|про|как"))continue;
+            checked++;
+            if(a.contains(word))return true;
+            if(word.length()>5&&a.contains(word.substring(0,word.length()-2)))return true;
+        }
+        return checked==0;
     }
 
     private String downloadSearchThumbnail(String url){
