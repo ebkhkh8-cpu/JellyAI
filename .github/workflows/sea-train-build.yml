@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   train:
-    name: Train Sea model (+500k budget per workflow run)
+    name: Train Sea model (+500k per app release)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -28,18 +28,24 @@ jobs:
         id: budget
         shell: bash
         run: |
-          PARAMS=$((GITHUB_RUN_NUMBER * 500000))
+          APP_VERSION_CODE=$(sed -n 's/.*versionCode \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle | head -n 1)
+          if [ -z "$APP_VERSION_CODE" ]; then echo "Could not read versionCode"; exit 1; fi
+          SEA_REVISION=$((APP_VERSION_CODE - 4))
+          if [ "$SEA_REVISION" -lt 1 ]; then SEA_REVISION=1; fi
+          PARAMS=$((SEA_REVISION * 500000))
           echo "params=$PARAMS" >> "$GITHUB_OUTPUT"
-          echo "This workflow run trains a model with a target budget of $PARAMS parameters."
+          echo "revision=$SEA_REVISION" >> "$GITHUB_OUTPUT"
+          echo "version=$APP_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "App versionCode $APP_VERSION_CODE -> Sea revision $SEA_REVISION -> $PARAMS parameters."
       - name: Restore previous Sea checkpoint
         uses: actions/cache/restore@v4
         with:
           path: training/output/sea_model_latest.pt
-          key: jellyai-sea-v1-checkpoint-${{ github.run_number }}
+          key: jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-${{ github.sha }}
           restore-keys: |
-            jellyai-sea-v1-checkpoint-
+            jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-\njellyai-sea-checkpoint-
       - name: Install PyTorch
-        run: python -m pip install --upgrade pip torch
+        run: python -m pip install --upgrade pip --index-url https://download.pytorch.org/whl/cpu torch
       - name: Train from scratch or expand previous checkpoint
         run: |
           python training/sea_train.py --target-params "${{ steps.budget.outputs.params }}" --steps 120
@@ -47,7 +53,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: training/output/sea_model_latest.pt
-          key: jellyai-sea-checkpoint-${{ github.run_number }}
+          key: jellyai-sea-checkpoint-v${{ steps.budget.outputs.revision }}-${{ github.sha }}
       - name: Upload trained model
         uses: actions/upload-artifact@v4
         with:
