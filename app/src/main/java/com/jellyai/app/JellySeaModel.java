@@ -24,7 +24,7 @@ public class JellySeaModel {
         Double n=calc(q);if(n!=null)return en?"The result is "+fmt(n)+".":"Получилось: "+fmt(n)+".";
         if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return en?"Hi! What would you like help with?":"Привет! Что хочешь узнать?";
         if(identityIntent(q)||has(q,"как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности","who are you","what are you")){
-            String label="dialog_beta".equals(modelId)?"JellyAI DialogAI Beta":("sea2".equals(modelId)?"JellyAI Sea 2.0":("ocean1".equals(modelId)?"JellyAI Ocean (1)":"Jelly Sea (1)"));
+            String label="dialog_beta".equals(modelId)?"JellyAI Sea 1.0":("sea2".equals(modelId)?"JellyAI Sea 2.0":("ocean1".equals(modelId)?"JellyAI Ocean (1)":"Jelly Sea (1)"));
             return "Я "+label+" — экспериментальный помощник JellyAI. Могу отвечать на вопросы, помогать с простыми задачами и искать справочную информацию, когда не знаю ответа. Мои возможности зависят от подключённых компонентов, поэтому я пока не языковая модель уровня Claude.";
         }
         if(has(q,"как дела","как ты","как поживаешь"))return en?"I'm ready to help. What are you working on?":"Готова помочь. Что обсудим?";
