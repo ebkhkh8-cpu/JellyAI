@@ -794,27 +794,22 @@ public class MainActivity extends Activity {
         addPreferenceSpinner(box,"Смайлики",new String[]{"По умолчанию","Чаще","Не использовать"}, "emoji_mode",new String[]{"default","more","off"});
         addPreferenceSpinner(box,"Цвет темы",new String[]{"Фиолетовый","Синий","Бирюзовый","Розовый"}, "theme_color",new String[]{"purple","blue","teal","pink"});
         addPreferenceSpinner(box,"Фон",new String[]{"Тёмный","Светлый","Автоматический"}, "background_mode",new String[]{"dark","light","auto"});
-        Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
+        addSettingsAction(box,"Выбрать голос","Настроить системный голос",()->showVoicePicker());
         addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
-        Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
+        addSettingsAction(box,"Выбрать модель","Переключить модель чата",()->showModelPicker());
         addSettingsAction(box,"Моды","Установленные расширения и системный мод JellyAI",()->showMods());
-        Button painter=new Button(this);painter.setText("Загрузить веса JellySea (.onnx)");painter.setAllCaps(false);painter.setOnClickListener(v->pickPainterModel());box.addView(painter);
         File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
-        TextView painterInfo=text(installedPainter.isFile()?"JellySea Painter: файл модели установлен ("+(installedPainter.length()/1024/1024)+" МБ).":"JellySea Painter: веса ещё не установлены.",12,muted);
-        LinearLayout.LayoutParams painterInfoLp=new LinearLayout.LayoutParams(-1,-2);painterInfoLp.topMargin=dp(4);box.addView(painterInfo,painterInfoLp);
+        addSettingsAction(box,"JellySea Painter (.onnx)",installedPainter.isFile()?"Установлено · "+(installedPainter.length()/1024/1024)+" МБ":"Веса ещё не установлены",()->pickPainterModel());
         SharedPreferences knowledge=getSharedPreferences("jelly_knowledge",0);
         int loaded=knowledge.getInt("last_sync_count",0),total=knowledge.getInt("last_sync_total",80);
         TextView knowledgeInfo=text("База знаний: загружено "+loaded+" из "+total+" справочных тем. Это локальный кэш статей, а не переобучение нейросети.",12,muted);
         LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(-1,-2);kp.topMargin=dp(12);box.addView(knowledgeInfo,kp);
-        Button sync=new Button(this);sync.setText("Обновить базу знаний");sync.setAllCaps(false);
-        sync.setOnClickListener(v->{
+        addSettingsAction(box,"Обновить базу знаний","Загрузить справочные материалы в фоне",()->{
             Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
             OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(KnowledgeSyncWorker.class).setConstraints(constraints).build();
             WorkManager.getInstance(this).enqueueUniqueWork("jelly_manual_knowledge_sync",ExistingWorkPolicy.REPLACE,request);
-            sync.setText("Обновление запущено…");
             Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
         });
-        box.addView(sync);
         AlertDialog settingsDialog=new AlertDialog.Builder(this).setView(box).create();
         settingsDialog.show();
         Window win=settingsDialog.getWindow();
