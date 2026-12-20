@@ -54,7 +54,7 @@ def load_dialogues(path, max_prompt=96, max_answer=280):
         if not question or not answer:
             continue
         prefix = ("Пользователь: " + question + "\nАссистент:").encode("utf-8")[-max_prompt:]
-        answer_bytes = answer.encode("utf-8")[:max_answer] + b"\\n<|end|>"
+        answer_bytes = answer.encode("utf-8")[:max_answer] + b"\n<|end|>"
         if len(answer_bytes) >= 2:
             examples.append((prefix, answer_bytes))
     if not examples:
