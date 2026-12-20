@@ -2,24 +2,38 @@ package com.jellyai.app;
 
 import android.content.Context;
 import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
+import java.util.concurrent.TimeUnit;
 
-/** Initializes the built-in AiTeach workspace once per installation. */
+/** Schedules small, resumable on-device AiTeach training sessions. */
 public final class AiTeachManager {
     private AiTeachManager() {}
 
     public static void initialize(Context context) {
+        Context app = context.getApplicationContext();
         Constraints constraints = new Constraints.Builder()
             .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+            .setRequiresBatteryNotLow(true)
             .build();
-        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(AiTeachBootstrapWorker.class)
+
+        OneTimeWorkRequest first = new OneTimeWorkRequest.Builder(AiTeachBootstrapWorker.class)
             .setConstraints(constraints)
-            .addTag("aiteach-bootstrap")
+            .addTag("aiteach-training")
             .build();
-        WorkManager.getInstance(context.getApplicationContext())
-            .enqueueUniqueWork("aiteach-bootstrap", ExistingWorkPolicy.KEEP, request);
+        WorkManager.getInstance(app).enqueueUniqueWork(
+            "aiteach-first-training", ExistingWorkPolicy.KEEP, first);
+
+        PeriodicWorkRequest recurring = new PeriodicWorkRequest.Builder(
+            AiTeachBootstrapWorker.class, 15, TimeUnit.MINUTES)
+            .setConstraints(constraints)
+            .addTag("aiteach-training")
+            .build();
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            "aiteach-recurring-training", ExistingPeriodicWorkPolicy.KEEP, recurring);
     }
 }
