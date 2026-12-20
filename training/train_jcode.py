@@ -117,16 +117,34 @@ def main():
     ids_file = out / "tokens.bin"
     if not ids_file.exists() or ids_file.stat().st_size < 1_000_000:
         log("Токенизирую код…")
-        ids = []
-        with corpus.open(encoding="utf-8") as f:
-            for i, line in enumerate(f):
+        # Use the raw Rust tokenizer backend directly. Stream batches to disk
+        # so the full token corpus is never kept in Python RAM.
+        from tokenizers import Tokenizer
+        raw_tokenizer = Tokenizer.from_file(str(tok_dir / "tokenizer.json"))
+        total_tokens = 0
+        buffer = []
+        with ids_file.open("wb") as out_f, corpus.open(encoding="utf-8") as f:
+            for i, line in enumerate(f, 1):
                 if line.strip():
-                    ids.extend(tokenizer.encode(line))
-                if i and i % 10000 == 0:
-                    log(f"Строк токенизировано: {i}")
-        arr = np.asarray(ids, dtype=np.uint16)
-        arr.tofile(ids_file)
-        log(f"Токены готовы: {len(arr):,}")
+                    buffer.extend(raw_tokenizer.encode(line).ids)
+                if len(buffer) >= 250_000:
+                    arr = np.asarray(buffer, dtype=np.uint16)
+                    arr.tofile(out_f)
+                    total_tokens += len(arr)
+                    buffer.clear()
+                if i % 10000 == 0:
+                    log(f"Строк токенизировано: {i:,} | токенов записано: {total_tokens:,}")
+            if buffer:
+                arr = np.asarray(buffer, dtype=np.uint16)
+                arr.tofile(out_f)
+                total_tokens += len(arr)
+        if total_tokens == 0 or ids_file.stat().st_size == 0:
+            raise RuntimeError(
+                "Токенизатор вернул 0 токенов. Файл корпуса и tokenizer.json нужно проверить."
+            )
+        log(f"Токены готовы: {total_tokens:,}")
+    if not ids_file.exists() or ids_file.stat().st_size == 0:
+        raise RuntimeError("Файл tokens.bin пустой — обучение остановлено до создания модели.")
     tokens = np.memmap(ids_file, dtype=np.uint16, mode="r")
     if len(tokens) < args.seq_len + 2:
         raise RuntimeError("В корпусе недостаточно токенов.")
