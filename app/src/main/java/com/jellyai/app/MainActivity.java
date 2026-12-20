@@ -887,11 +887,11 @@ public class MainActivity extends Activity {
         String capability=export?SafeModManager.CAP_EXPORT_CODE_FILE:ultra?SafeModManager.CAP_ULTRA_PLANNER:inf?SafeModManager.CAP_INF_THINKING:null;
         boolean installable=capability!=null;
         boolean installed=installable&&SafeModManager.isCapabilityEnabled(this,capability);
-        String message=description+"\\n\\nСтатус: "+state;
-        if(export)message+="\\n\\nУстановка включает безопасный экспорт файлов JellyCode.";
-        if(ultra||inf)message+="\\n\\nПлагин устанавливается в ядро JellyAI без отдельной внешней модели. Важно: сейчас устанавливается профиль расширения; его интеллектуальные функции ещё не подключены к полноценному диалоговому движку и поиску.";
+        String message=description+"\n\nСтатус: "+state;
+        if(export)message+="\n\nУстановка включает безопасный экспорт файлов JellyCode.";
+        if(ultra||inf)message+="\n\nПлагин устанавливается в ядро JellyAI без отдельной внешней модели. Важно: сейчас устанавливается профиль расширения; его интеллектуальные функции ещё не подключены к полноценному диалоговому движку и поиску.";
         if(name.equals("MyAPIKey")||name.equals("Toucher"))
-            message+="\\n\\nЭтот плагин пока нельзя установить: сначала требуется отдельная безопасная интеграция.";
+            message+="\n\nЭтот плагин пока нельзя установить: сначала требуется отдельная безопасная интеграция.";
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setMessage(message)
             .setPositiveButton(installable?(installed?"Установлен":"Установить"):"Понятно",(d,w)->{if(installable&&!installed)installBuiltinPlugin(name,capability);})
             .setNegativeButton("Закрыть",null).create();
