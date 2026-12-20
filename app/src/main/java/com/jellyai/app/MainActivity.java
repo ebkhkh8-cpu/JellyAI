@@ -154,12 +154,17 @@ public class MainActivity extends Activity {
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private void palette(){
-        bg=light?0xfffaf9f6:0xff202123;
-        surface=light?0xfff0eee8:0xff2b2d30;
-        textColor=light?0xff262626:0xffececec;
-        muted=light?0xff77746f:0xffa7a7a7;
-        accent=light?0xffc56b45:0xffe6a17f;
-        userBubble=light?0xffe8e4dc:0xff34363a;
+        SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
+        String mode=prefs.getString("background_mode","dark");
+        boolean useLight="light".equals(mode)||("auto".equals(mode)&&light);
+        bg=useLight?0xfffaf9f6:0xff171719;
+        surface=useLight?0xfff0eee8:0xff29292e;
+        textColor=useLight?0xff262626:0xffececf0;
+        muted=useLight?0xff77746f:0xffa7a7b0;
+        userBubble=useLight?0xffe8e4dc:0xff34343b;
+        String theme=prefs.getString("theme_color","purple");
+        accent="blue".equals(theme)?0xff64a9ff:("teal".equals(theme)?0xff55c7b0:("pink".equals(theme)?0xffed91c2:(useLight?0xff9a70e8:0xffb69aff)));
+        light=useLight;
     }
 
     private void render(){
@@ -228,6 +233,18 @@ public class MainActivity extends Activity {
         View mic=iconButton("mic",textColor,38,()->startVoiceInput());row.addView(mic,new LinearLayout.LayoutParams(dp(38),dp(42)));
         View send=iconButton("send",Color.WHITE,42,()->sendMessage());send.setBackground(shape(accent,24));row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
         outer.addView(row);
+        LinearLayout quickModes=new LinearLayout(this);quickModes.setGravity(Gravity.CENTER_VERTICAL);quickModes.setPadding(dp(3),dp(5),dp(3),0);
+        CheckBox searchQuick=new CheckBox(this);searchQuick.setText("Поиск");searchQuick.setTextSize(12);searchQuick.setTextColor(muted);
+        searchQuick.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+        searchQuick.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
+        searchQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
+        quickModes.addView(searchQuick,new LinearLayout.LayoutParams(-2,dp(34)));
+        CheckBox deepQuick=new CheckBox(this);deepQuick.setText("Размышлять глубже");deepQuick.setTextSize(12);deepQuick.setTextColor(muted);
+        deepQuick.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+        deepQuick.setChecked("deep".equals(getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal")));
+        deepQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",v?"deep":"normal").apply());
+        quickModes.addView(deepQuick,new LinearLayout.LayoutParams(-2,dp(34)));
+        outer.addView(quickModes);
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
@@ -286,7 +303,7 @@ public class MainActivity extends Activity {
                 wait.setOnClickListener(v->showSnakeGame());
                 LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(132));wp.setMargins(dp(4),dp(8),dp(4),dp(8));messageList.addView(wait,wp);
             }else{
-                TextView status=text(imageAnalyzing?"Анализ изображения…":"Ищу информацию…",13,muted);status.setAlpha(0.72f);status.setPadding(dp(14),dp(9),dp(14),dp(9));messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
+                TextView status=text(imageAnalyzing?"Анализирую изображение…":"Ищу информацию и проверяю материалы…",13,muted);status.setAlpha(0.88f);status.setPadding(dp(14),dp(9),dp(14),dp(9));status.setOnClickListener(v->new AlertDialog.Builder(MainActivity.this).setTitle("Что делает JellyAI").setMessage(imageAnalyzing?"Анализирует прикреплённое изображение с помощью распознавания объектов.":"Выполняет сетевой поиск по доступной базе и формирует краткий ответ. Это описание этапов работы, а не скрытые мысли модели.").setPositiveButton("Понятно",null).show());messageList.addView(status,new LinearLayout.LayoutParams(-1,-2));
             }
         }
         if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
@@ -367,7 +384,7 @@ public class MainActivity extends Activity {
         palette();
         LinearLayout panel=column();
         panel.setPadding(dp(20),dp(22),dp(16),dp(16));
-        panel.setBackground(shape(bg,0));
+        panel.setBackground(shape(bg,28));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout brand=column();
         TextView heading=text("JellyAI Ocean 2.0",23,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL),Typeface.NORMAL);
@@ -407,7 +424,7 @@ public class MainActivity extends Activity {
         listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(panel);dialog.show();
         panel.setTag(dialog);close.setOnClickListener(v->dialog.dismiss());
-        Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.86),-1);w.setGravity(Gravity.LEFT);}
+        Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.52),-1);w.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);}
     }
 
     private void showImageGenerator(){
@@ -710,6 +727,7 @@ public class MainActivity extends Activity {
         addPreferenceSpinner(box,"Цвет темы",new String[]{"Фиолетовый","Синий","Бирюзовый","Розовый"}, "theme_color",new String[]{"purple","blue","teal","pink"});
         addPreferenceSpinner(box,"Фон",new String[]{"Тёмный","Светлый","Автоматический"}, "background_mode",new String[]{"dark","light","auto"});
         Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
+        addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
         Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
         Button painter=new Button(this);painter.setText("Загрузить веса JellySea (.onnx)");painter.setAllCaps(false);painter.setOnClickListener(v->pickPainterModel());box.addView(painter);
         File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
