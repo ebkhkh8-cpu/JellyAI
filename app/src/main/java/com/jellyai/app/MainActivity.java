@@ -328,8 +328,22 @@ public class MainActivity extends Activity {
             if(!isAllowedImagePrompt(prompt)){addMessage("assistant","Я не могу создать такое изображение. Попробуй безопасное описание без сексуального или графического насилия и опасных сцен.",null);return;}
             startImageGeneration(prompt,false);return;
         }
+        SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
+        if(prefs.getBoolean("search_mode",false)){
+            searching=true;renderMessages();
+            new Thread(()->{
+                JellySeaModel searchModel=new JellySeaModel(this);
+                String found=searchModel.searchOnline(q);
+                runOnUiThread(()->{
+                    searching=false;
+                    String result=found==null?"Поиск не нашёл подходящего материала. Попробуй уточнить запрос.":found;
+                    addMessage("assistant",result,null);
+                });
+            }).start();
+            return;
+        }
         JellySeaModel model=new JellySeaModel(this);
-        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
+        String selectedModel=prefs.getString("chat_model","dialog_beta");
         answer=model.reply(q,selectedModel);
         if(answer==null && "dialog_beta".equals(selectedModel)){
             answer=new BetaDialogueEngine(this).reply(q,currentMessages());
@@ -686,7 +700,15 @@ public class MainActivity extends Activity {
         for(android.speech.tts.Voice v:tts.getVoices()){String n=v.getName().toLowerCase(Locale.ROOT);if("ru".equals(v.getLocale().getLanguage())&&(n.contains("male")||n.contains("man")||n.contains("муж"))){tts.setVoice(v);return;}}}catch(Exception ignored){}
     }
     private void showSettings(){
-        LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
+        SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
+        LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),dp(8));
+        CheckBox cb=new CheckBox(this);cb.setText("Озвучивать ответы");cb.setTextColor(textColor);cb.setChecked(prefs.getBoolean("tts_enabled",false));cb.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("tts_enabled",v).apply());box.addView(cb);
+        CheckBox searchMode=new CheckBox(this);searchMode.setText("Режим поиска — искать каждый вопрос в интернете");searchMode.setTextColor(textColor);searchMode.setChecked(prefs.getBoolean("search_mode",false));searchMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("search_mode",v).apply());box.addView(searchMode);
+        addPreferenceSpinner(box,"Уровень ответа",new String[]{"Быстрый","Обычный","Глубокий"}, "reasoning_level",new String[]{"fast","normal","deep"});
+        addPreferenceSpinner(box,"Тон общения",new String[]{"Дружелюбный","Нейтральный","Деловой"}, "chat_tone",new String[]{"friendly","neutral","formal"});
+        addPreferenceSpinner(box,"Смайлики",new String[]{"По умолчанию","Чаще","Не использовать"}, "emoji_mode",new String[]{"default","more","off"});
+        addPreferenceSpinner(box,"Цвет темы",new String[]{"Фиолетовый","Синий","Бирюзовый","Розовый"}, "theme_color",new String[]{"purple","blue","teal","pink"});
+        addPreferenceSpinner(box,"Фон",new String[]{"Тёмный","Светлый","Автоматический"}, "background_mode",new String[]{"dark","light","auto"});
         Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
         Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
         Button painter=new Button(this);painter.setText("Загрузить веса JellySea (.onnx)");painter.setAllCaps(false);painter.setOnClickListener(v->pickPainterModel());box.addView(painter);
@@ -707,6 +729,18 @@ public class MainActivity extends Activity {
         });
         box.addView(sync);
         new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",null).show();
+    }
+    private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
+        TextView heading=text(title,13,textColor);heading.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(9);parent.addView(heading,hp);
+        Spinner spinner=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels);spinner.setAdapter(adapter);
+        String current=getSharedPreferences("jelly_settings",0).getString(key,values[0]);
+        for(int i=0;i<values.length;i++)if(values[i].equals(current)){spinner.setSelection(i);break;}
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){getSharedPreferences("jelly_settings",0).edit().putString(key,values[pos]).apply();}
+        });
+        parent.addView(spinner,new LinearLayout.LayoutParams(-1,dp(46)));
     }
     private void showVoicePicker(){
         if(!ttsReady){Toast.makeText(this,"Голосовой движок ещё запускается",Toast.LENGTH_SHORT).show();return;}ArrayList<android.speech.tts.Voice> vs=new ArrayList<>();ArrayList<String> ns=new ArrayList<>();
