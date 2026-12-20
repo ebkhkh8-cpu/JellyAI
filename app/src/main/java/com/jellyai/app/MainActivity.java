@@ -333,6 +333,7 @@ public class MainActivity extends Activity {
         LinearLayout actions=column();
         addMenuRow(actions,"plus","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
         addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
+        addMenuRow(actions,"code","JCode — помощник программиста","Отдельное пространство для работы с кодом",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,JCodeActivity.class));});
         addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
         addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
         addMenuRow(actions,"image","Создать изображение · бета","Нарисовать картинку по описанию",()->{((AlertDialog)panel.getTag()).dismiss();showImageGenerator();});
