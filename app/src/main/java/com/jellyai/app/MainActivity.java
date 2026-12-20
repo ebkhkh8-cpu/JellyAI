@@ -420,11 +420,13 @@ public class MainActivity extends Activity {
 
         searching=true;renderMessages();
         new Thread(()->{
-            String generated=new JellySeaTextGenerator(this).generate(q);
+            JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
+            String generated=generator.generate(q);
+            String diagnostic=generator.getLastError();
             runOnUiThread(()->{
                 searching=false;
                 String result=generated==null
-                    ?"Sea 1.0 не смогла сгенерировать текст. Нейросеть не подменилась шаблонным ответом. Проверь, что модель sea_model_latest.onnx встроена в APK."
+                    ?"Sea 1.0 не смогла завершить генерацию. Причина: "+diagnostic
                     :generated;
                 addMessage("assistant",result,null);
             });
