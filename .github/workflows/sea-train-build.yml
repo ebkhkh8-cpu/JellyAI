@@ -1,4 +1,4 @@
-name: JellyAI Sea 6.5M Train and Build APK
+name: JellyAI Sea 6.65M Train and Build APK
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   train:
-    name: Train shared Sea 1.0 model (6.5M parameters)
+    name: Train shared Sea 1.0 model (6.65M parameters)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -32,7 +32,7 @@ jobs:
           if [ -z "$APP_VERSION_CODE" ]; then echo "Could not read versionCode"; exit 1; fi
           SEA_REVISION=$((APP_VERSION_CODE - 4))
           if [ "$SEA_REVISION" -lt 1 ]; then SEA_REVISION=1; fi
-          PARAMS=$((SEA_REVISION * 500000))
+          if [ "$APP_VERSION_CODE" -eq 18 ]; then PARAMS=6650000; else PARAMS=$((SEA_REVISION * 500000)); fi
           echo "params=$PARAMS" >> "$GITHUB_OUTPUT"
           PREVIOUS_REVISION=$((SEA_REVISION - 1))
           echo "revision=$SEA_REVISION" >> "$GITHUB_OUTPUT"
