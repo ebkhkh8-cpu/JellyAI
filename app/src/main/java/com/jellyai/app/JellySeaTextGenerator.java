@@ -41,6 +41,10 @@ public final class JellySeaTextGenerator {
     public String generate(String prompt,String effort){return generate(prompt,effort,"",null);}
     public String generate(String prompt,String effort,String conversationContext,ProgressListener listener){return generateInternal(prompt,false,effort,conversationContext,listener);}
     public String generateCode(String prompt){return generateInternal(prompt,true,"medium","",null);}
+    public String generateCode(String prompt,String conversationContext,ProgressListener listener){
+        String effort=context.getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
+        return generateInternal(prompt,true,effort,conversationContext,listener);
+    }
 
     private void report(ProgressListener listener,String status,String detail){if(listener!=null)listener.onProgress(status,detail);}
     private String generateInternal(String prompt,boolean codeMode,String effort,String conversationContext,ProgressListener listener){
