@@ -130,6 +130,8 @@ public class JellySeaModel {
         prefs.edit().remove("last_search_thumbnail").apply();
         HttpURLConnection c=null;
         try{
+            String googleResult=searchGoogle(query,effort);
+            if(googleResult!=null)return googleResult;
             String lang=wikiLanguage(query);
             String cleaned=query.toLowerCase(Locale.ROOT).replace('ё','е')
                     .replaceAll("(?iu)\\b(расскажи|объясни|найди|что такое|кто такой|кто такая|почему|зачем|как|где|когда|информация о|пожалуйста)\\b"," ")
@@ -169,6 +171,40 @@ public class JellySeaModel {
             return intro+"\\n\\n"+extract+"\\n\\n"+(isEnglishInput(query)?"Source: Wikipedia.":"Источник: Википедия.");
         }catch(Exception e){return null;}finally{if(c!=null)c.disconnect();}
     }
+    private String searchGoogle(String query,String effort) {
+        String key=prefs.getString("google_search_api_key","");
+        String cx=prefs.getString("google_search_cx","");
+        if(key.isEmpty()||cx.isEmpty())return null;
+        HttpURLConnection connection=null;
+        try {
+            String url="https://www.googleapis.com/customsearch/v1?key="+URLEncoder.encode(key,"UTF-8")+
+                "&cx="+URLEncoder.encode(cx,"UTF-8")+"&q="+URLEncoder.encode(query,"UTF-8")+
+                "&num="+("fast".equals(effort)?"3":("max".equals(effort)?"10":"5"));
+            connection=(HttpURLConnection)new URL(url).openConnection();
+            connection.setConnectTimeout(6000);connection.setReadTimeout(8000);
+            connection.setRequestProperty("User-Agent","JellyAI-Ocean-2.0");
+            if(connection.getResponseCode()!=200)return null;
+            JSONObject root=new JSONObject(read(connection.getInputStream()));
+            JSONArray items=root.optJSONArray("items");
+            if(items==null||items.length()==0)return null;
+            StringBuilder answer=new StringBuilder("Результаты Google Search:\\n\\n");
+            int count=Math.min(items.length(),5);
+            for(int i=0;i<count;i++){
+                JSONObject item=items.optJSONObject(i);if(item==null)continue;
+                String title=item.optString("title","Без названия");
+                String snippet=item.optString("snippet","");
+                String link=item.optString("link","");
+                answer.append(i+1).append(". ").append(title).append("\\n");
+                if(!snippet.isEmpty())answer.append(snippet).append("\\n");
+                if(!link.isEmpty())answer.append(link).append("\\n");
+                answer.append("\\n");
+            }
+            prefs.edit().putString("last_answer",answer.toString()).putString("last_search_title","Google Search").putString("last_search_thumbnail","").apply();
+            return answer.toString().trim()+"\\n\\nПроверь важные сведения по открытым источникам.";
+        } catch(Exception ignored) { return null; }
+        finally { if(connection!=null)connection.disconnect(); }
+    }
+
     public String lastSearchThumbnail(){
         return prefs.getString("last_search_thumbnail","");
     }
