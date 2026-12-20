@@ -790,7 +790,7 @@ public class MainActivity extends Activity {
             }).addOnFailureListener(error->{
                 String answer="Не получилось распознать эту картинку. Проверь, что изображение доступно, и попробуй ещё раз.";
                 imageAnalyzing=false;addMessage("assistant",answer,null);
-                speak(answer);
+                
                 labeler.close();
             });
         }catch(Exception e){
