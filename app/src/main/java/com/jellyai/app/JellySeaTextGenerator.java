@@ -56,7 +56,8 @@ public final class JellySeaTextGenerator {
                 String cleanPrompt=prompt.trim();
                 String history=conversationContext==null?"":conversationContext.trim();
                 report(listener,"Анализирую запрос","Текущий запрос: «"+cleanPrompt+"». Проверяю последние сообщения диалога.");
-                String prefix=(history.isEmpty()?"":history+"\n")+"Пользователь: "+cleanPrompt+"\nАссистент:";
+                String modePrefix=codeMode?"Режим: программирование\n":"";
+                String prefix=(history.isEmpty()?"":history+"\n")+modePrefix+"Пользователь: "+cleanPrompt+"\nАссистент:";
                 byte[] promptBytes=prefix.getBytes(StandardCharsets.UTF_8);
                 int start=Math.max(0,promptBytes.length-MAX_PROMPT_BYTES);
                 float[] hidden=new float[hiddenSize];
@@ -71,7 +72,7 @@ public final class JellySeaTextGenerator {
                 report(listener,"Формирую ответ","Sea генерирует продолжение текста на основе своих обученных весов.");
                 ByteArrayOutputStream generated=new ByteArrayOutputStream();
                 Random random=new Random();
-                int outputLimit="ultra".equals(effort)?MAX_NEW_BYTES:("strong".equals(effort)||"inf".equals(effort)?480:320);
+                int outputLimit="ultra".equals(effort)?MAX_NEW_BYTES:("strong".equals(effort)||"inf".equals(effort)||"deep".equals(effort)||"max".equals(effort)?480:320);
                 for(int index=0;index<outputLimit;index++){
                     int next=sampleTopK(logits,generated,random);
                     if(next==0)break;
@@ -124,8 +125,8 @@ public final class JellySeaTextGenerator {
     }
 
     private int sampleTopK(float[] logits,ByteArrayOutputStream generated,Random random){
-        final int topK=3;
-        final double temperature=0.82;
+        final int topK=("deep".equals(context.getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium")))?2:3;
+        final double temperature=topK==2?0.68:0.82;
         int[] indexes=new int[topK];
         double[] values=new double[topK];
         for(int i=0;i<topK;i++){indexes[i]=-1;values[i]=Double.NEGATIVE_INFINITY;}
