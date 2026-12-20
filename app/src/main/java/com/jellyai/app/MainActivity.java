@@ -473,11 +473,12 @@ public class MainActivity extends Activity {
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
             boolean codeRequest=isCodeRequest(q);
+            JellySeaTextGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
+                generationStatus=status;generationDetails=detail;renderMessages();
+            });
             String generated=codeRequest
-                ?generator.generateCode(q)
-                :generator.generate(q,level,conversationContext,(status,detail)->runOnUiThread(()->{
-                    generationStatus=status;generationDetails=detail;renderMessages();
-                }));
+                ?generator.generateCode(q,conversationContext,progress)
+                :generator.generate(q,level,conversationContext,progress);
             String diagnostic=generator.getLastError();
             if(generated!=null&&!codeRequest&&!isResponseRelevant(q,generated))generated=null;
             if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось уверенно связать ответ с вопросом.";
@@ -937,8 +938,8 @@ public class MainActivity extends Activity {
         TextView teachInfo=text("При включении AiTeach локально сохраняет пары вопрос–ответ, результаты распознавания прикреплённых изображений и только подтверждённые тобой исправления текста. Примеры используются для маленького экспериментального обучения на телефоне. Ничего не отправляется в интернет. Изображения копируются в приватную память приложения.",11,muted);box.addView(teachInfo);
         addSettingsAction(box,"Очистить память AiTeach","Удалить примеры, копии изображений и локальный экспериментальный checkpoint",()->new AlertDialog.Builder(this).setTitle("Очистить AiTeach?").setMessage("Все собранные примеры и локальные веса AiTeach будут удалены с этого телефона.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{AiTeachConversationBridge.clearAll(this);Toast.makeText(this,"Локальные данные AiTeach удалены.",Toast.LENGTH_LONG).show();}).show());
         addSettingsAction(box,"Экспортировать набор AiTeach","ZIP с диалогами, исправлениями и изображениями для последующего обучения Ocean 2.1",()->{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/zip");intent.putExtra(Intent.EXTRA_TITLE,"AiTeach-Ocean21-dataset.zip");startActivityForResult(intent,EXPORT_AITEACH);});
-        addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
-        TextView effortInfo=text("Быстрый — меньше вариантов поиска. Medium — обычный режим. Максимум — проверяет больше результатов. Это не раскрывает скрытые мысли и не превращает текущую бета-логику в большую языковую модель.",11,muted);
+        addPreferenceSpinner(box,"Глубина обработки ответа",new String[]{"Быстрый","Обычный","Размышлять глубже","Максимум"}, "reasoning_level",new String[]{"fast","medium","deep","max"});
+        TextView effortInfo=text("Быстрый — короткая генерация. Обычный — стандартный ответ. Размышлять глубже — более осторожная генерация с дополнительным контекстом и меньшей случайностью. Максимум — увеличенный лимит ответа. Это не скрытая цепочка мыслей.",11,muted);
         LinearLayout.LayoutParams effortInfoLp=new LinearLayout.LayoutParams(-1,-2);effortInfoLp.topMargin=dp(3);box.addView(effortInfo,effortInfoLp);
         addPreferenceSpinner(box,"Тон общения",new String[]{"Дружелюбный","Нейтральный","Деловой"}, "chat_tone",new String[]{"friendly","neutral","formal"});
         addPreferenceSpinner(box,"Смайлики",new String[]{"По умолчанию","Чаще","Не использовать"}, "emoji_mode",new String[]{"default","more","off"});
