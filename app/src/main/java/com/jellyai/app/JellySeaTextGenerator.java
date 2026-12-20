@@ -21,7 +21,7 @@ import ai.onnxruntime.OrtSession;
 /** Shared recurrent byte-level Sea 1.0 inference for chat and JellyCode. */
 public final class JellySeaTextGenerator {
     private static final int MAX_NEW_BYTES = 640;
-    private static final int MAX_PROMPT_BYTES = 192;
+    private static final int MAX_PROMPT_BYTES = 384;
     private static final byte[] END_MARKER = "\n<|end|>".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_USER = "\nПользователь:".getBytes(StandardCharsets.UTF_8);
     private static final byte[] NEXT_ASSISTANT = "\nАссистент:".getBytes(StandardCharsets.UTF_8);
@@ -34,35 +34,41 @@ public final class JellySeaTextGenerator {
         StepOutput(float[] logits,float[] hidden){this.logits=logits;this.hidden=hidden;}
     }
 
+    public interface ProgressListener { void onProgress(String status, String detail); }
     public String getLastError(){return lastError;}
     public JellySeaTextGenerator(Context context){this.context=context.getApplicationContext();}
     public String generate(String prompt){return generate(prompt,"medium");}
-    public String generate(String prompt,String effort){return generateInternal(prompt,false,effort);}
-    public String generateCode(String prompt){return generateInternal(prompt,true,"medium");}
+    public String generate(String prompt,String effort){return generate(prompt,effort,"",null);}
+    public String generate(String prompt,String effort,String conversationContext,ProgressListener listener){return generateInternal(prompt,false,effort,conversationContext,listener);}
+    public String generateCode(String prompt){return generateInternal(prompt,true,"medium","",null);}
 
-    private String generateInternal(String prompt,boolean codeMode,String effort){
+    private void report(ProgressListener listener,String status,String detail){if(listener!=null)listener.onProgress(status,detail);}
+    private String generateInternal(String prompt,boolean codeMode,String effort,String conversationContext,ProgressListener listener){
         lastError="";
         if(prompt==null||prompt.trim().isEmpty()){lastError="Пустой запрос.";return null;}
         try{
+            report(listener,"Подготавливаю модель","Загружаю локальные веса JellyAI Sea и параметры генерации.");
             int hiddenSize=readHiddenSize();
             File modelFile=copyModelFromAssets();
             OrtEnvironment env=OrtEnvironment.getEnvironment();
             try(OrtSession.SessionOptions options=new OrtSession.SessionOptions();
                 OrtSession session=env.createSession(modelFile.getAbsolutePath(),options)){
                 String cleanPrompt=prompt.trim();
-                String prefix=codeMode
-                    ?"Пользователь: "+cleanPrompt+"\nАссистент:"
-                    :"Пользователь: "+cleanPrompt+"\nАссистент:";
+                String history=conversationContext==null?"":conversationContext.trim();
+                report(listener,"Анализирую запрос","Текущий запрос: «"+cleanPrompt+"». Проверяю последние сообщения диалога.");
+                String prefix=(history.isEmpty()?"":history+"\n")+"Пользователь: "+cleanPrompt+"\nАссистент:";
                 byte[] promptBytes=prefix.getBytes(StandardCharsets.UTF_8);
                 int start=Math.max(0,promptBytes.length-MAX_PROMPT_BYTES);
                 float[] hidden=new float[hiddenSize];
                 float[] logits=null;
+                report(listener,"Учитываю контекст","Передаю текст запроса и доступную историю в локальную модель.");
                 for(int i=start;i<promptBytes.length;i++){
                     StepOutput step=runStep(env,session,promptBytes[i]&0xff,hidden,hiddenSize);
                     hidden=step.hidden;logits=step.logits;
                 }
                 if(logits==null){lastError="Не удалось подготовить вход модели.";return null;}
 
+                report(listener,"Формирую ответ","Sea генерирует продолжение текста на основе своих обученных весов.");
                 ByteArrayOutputStream generated=new ByteArrayOutputStream();
                 Random random=new Random();
                 int outputLimit="ultra".equals(effort)?MAX_NEW_BYTES:("strong".equals(effort)||"inf".equals(effort)?480:320);
@@ -70,6 +76,7 @@ public final class JellySeaTextGenerator {
                     int next=sampleTopK(logits,generated,random);
                     if(next==0)break;
                     generated.write(next);
+                    if(index>0&&index%96==0)report(listener,"Продолжаю генерацию","Сформировано примерно "+generated.size()+" байт текста; проверяю маркер завершения.");
                     byte[] current=generated.toByteArray();
                     if(endsWith(current,END_MARKER)||endsWith(current,NEXT_USER)||endsWith(current,NEXT_ASSISTANT))break;
                     StepOutput step=runStep(env,session,next,hidden,hiddenSize);
@@ -80,11 +87,13 @@ public final class JellySeaTextGenerator {
                     .onUnmappableCharacter(CodingErrorAction.IGNORE)
                     .decode(ByteBuffer.wrap(generated.toByteArray())).toString();
                 decoded=cleanResponse(decoded);
+                report(listener,"Проверяю ответ","Убираю служебные маркеры и проверяю, что ответ не пустой.");
                 if("inf".equals(effort)&&(decoded.contains("\nПользователь:")||decoded.contains("\nАссистент:")||decoded.startsWith(cleanPrompt))){
                     lastError="INF проверка обнаружила утечку служебного текста. Ответ отклонён.";
                     return null;
                 }
                 if(decoded.isEmpty()){lastError="Модель не сформировала ответ. Попробуй переформулировать запрос.";return null;}
+                report(listener,"Ответ готов","Генерация завершена. Ответ передан в чат.");
                 return decoded;
             }
         }catch(Exception error){
