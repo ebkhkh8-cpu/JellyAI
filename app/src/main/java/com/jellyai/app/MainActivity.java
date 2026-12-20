@@ -373,10 +373,11 @@ public class MainActivity extends Activity {
             new Thread(()->{
                 JellySeaModel searchModel=new JellySeaModel(this);
                 String found=searchModel.searchOnline(q,prefs.getString("reasoning_level","medium"));
+                String photo=found==null?null:downloadSearchThumbnail(searchModel.lastSearchThumbnail());
                 runOnUiThread(()->{
                     searching=false;
                     String result=found==null?"Поиск не нашёл подходящего материала. Попробуй уточнить запрос.":found;
-                    addMessage("assistant",result,null);
+                    addMessage("assistant",result,photo);
                 });
             }).start();
             return;
@@ -385,15 +386,36 @@ public class MainActivity extends Activity {
             searching=true;renderMessages();
             new Thread(()->{
                 String found=model.searchOnline(q,prefs.getString("reasoning_level","medium"));
+                String photo=found==null?null:downloadSearchThumbnail(model.lastSearchThumbnail());
                 runOnUiThread(()->{
                     searching=false;
                     String result=found==null?"Пока не удалось найти надёжный ответ. Уточни вопрос — я попробую разобрать его иначе.":found;
-                    addMessage("assistant",result,null);
+                    addMessage("assistant",result,photo);
                 });
             }).start();
             return;
         }
         addMessage("assistant",answer,null);
+    }
+
+    private String downloadSearchThumbnail(String url){
+        if(url==null||url.isEmpty())return null;
+        HttpURLConnection connection=null;
+        File file=null;
+        try{
+            connection=(HttpURLConnection)new URL(url).openConnection();
+            connection.setConnectTimeout(5000);connection.setReadTimeout(7000);
+            connection.setRequestProperty("User-Agent","JellyAI/2.0");
+            if(connection.getResponseCode()!=200)return null;
+            File dir=new File(getCacheDir(),"search_images");if(!dir.exists()&&!dir.mkdirs())return null;
+            file=new File(dir,"wiki_"+System.currentTimeMillis()+".jpg");
+            try(InputStream in=connection.getInputStream();FileOutputStream out=new FileOutputStream(file)){
+                byte[] buffer=new byte[8192];int count;long total=0;
+                while((count=in.read(buffer))!=-1){total+=count;if(total>4*1024*1024){out.close();file.delete();return null;}out.write(buffer,0,count);}
+            }
+            return Uri.fromFile(file).toString();
+        }catch(Exception ignored){if(file!=null)file.delete();return null;}
+        finally{if(connection!=null)connection.disconnect();}
     }
 
     private boolean isAlcoholMakingRequest(String q){
