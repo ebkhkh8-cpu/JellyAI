@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final String STORE="jelly_chats";
-    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404, PICK_MODEL=405;
+    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404, PICK_MODEL=405, PICK_MOD=406;
     private JSONArray chats;
     private String currentId;
     private boolean light=false;
@@ -337,6 +337,9 @@ public class MainActivity extends Activity {
         if(requestCode==IMPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}
         if(requestCode==PICK_MODEL&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             importPainterModel(data.getData());return;
+        }
+        if(requestCode==PICK_MOD&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            installMod(data.getData());return;
         }
         if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             pendingImage=data.getData();
@@ -788,6 +791,7 @@ public class MainActivity extends Activity {
         Button voice=new Button(this);voice.setText("Выбрать голос");voice.setAllCaps(false);voice.setOnClickListener(v->showVoicePicker());box.addView(voice);
         addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
         Button model=new Button(this);model.setText("Выбрать модель");model.setAllCaps(false);model.setOnClickListener(v->showModelPicker());box.addView(model);
+        addSettingsAction(box,"Моды","Установленные расширения и системный мод JellyAI",()->showMods());
         Button painter=new Button(this);painter.setText("Загрузить веса JellySea (.onnx)");painter.setAllCaps(false);painter.setOnClickListener(v->pickPainterModel());box.addView(painter);
         File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
         TextView painterInfo=text(installedPainter.isFile()?"JellySea Painter: файл модели установлен ("+(installedPainter.length()/1024/1024)+" МБ).":"JellySea Painter: веса ещё не установлены.",12,muted);
@@ -805,11 +809,11 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"JellyAI обновит справочную базу в фоне.",Toast.LENGTH_LONG).show();
         });
         box.addView(sync);
-        AlertDialog settingsDialog=new AlertDialog.Builder(this).setTitle("Настройки JellyAI").setView(box).setPositiveButton("Готово",(d,w)->render()).create();
-        settingsDialog.setOnShowListener(v->{Window win=settingsDialog.getWindow();if(win!=null){win.setBackgroundDrawableResource(android.R.color.transparent);win.setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.92), (int)(getResources().getDisplayMetrics().heightPixels*0.82));}});
+        AlertDialog settingsDialog=new AlertDialog.Builder(this).setView(box).create();
         settingsDialog.show();
-        settingsDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        settingsDialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*0.92), (int)(getResources().getDisplayMetrics().heightPixels*0.82));
+        Window win=settingsDialog.getWindow();
+        if(win!=null){win.setBackgroundDrawable(shape(bg,0));win.setLayout(-1,-1);win.setStatusBarColor(bg);win.setNavigationBarColor(bg);}
+        box.setBackgroundColor(bg);
     }
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
         TextView heading=text(title,13,textColor);heading.setTypeface(null,Typeface.BOLD);
