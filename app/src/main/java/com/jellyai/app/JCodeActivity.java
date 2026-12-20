@@ -50,12 +50,12 @@ public class JCodeActivity extends Activity {
         LinearLayout root=column();root.setBackgroundColor(BG);root.setPadding(dp(12),dp(8),dp(12),dp(8));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.jellycode_pixel);mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        header.addView(mascot,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        header.addView(mascot,new LinearLayout.LayoutParams(dp(62),dp(62)));
         TextView title=label("JellyCode",17,FG);title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
         LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(0,-2,1);titleLp.leftMargin=dp(8);header.addView(title,titleLp);
         modelLabel=label("JellyCode Beta  ▾",12,PURPLE);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
         modelLabel.setOnClickListener(v->showModelInfo());header.addView(modelLabel);
-        root.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        root.addView(header,new LinearLayout.LayoutParams(-1,dp(66)));
         LinearLayout modes=new LinearLayout(this);modes.setGravity(Gravity.CENTER_VERTICAL);modes.setPadding(dp(2),dp(3),dp(2),dp(5));
         Spinner thinking=new Spinner(this);
         String[] thinkingNames={"Быстро","Обычно","Глубже"};
