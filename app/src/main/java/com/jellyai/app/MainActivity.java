@@ -1158,7 +1158,7 @@ public class MainActivity extends Activity {
         try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))){
             if(zip==null)throw new IOException("Не удалось открыть файл экспорта");
             JSONArray examples=AiTeachConversationBridge.dataset(this);
-            zip.putNextEntry(new ZipEntry("examples.jsonl"));
+            StringBuilder jsonl=new StringBuilder();
             for(int i=0;i<examples.length();i++){
                 JSONObject source=examples.optJSONObject(i);if(source==null)continue;
                 JSONObject row=new JSONObject(source.toString());
@@ -1168,18 +1168,17 @@ public class MainActivity extends Activity {
                     if(image.isFile()){
                         String entry="images/"+image.getName();
                         row.remove("image_file");row.put("image",entry);
-                        zip.write((row.toString()+"\\n").getBytes("UTF-8"));
-                        zip.closeEntry();
                         zip.putNextEntry(new ZipEntry(entry));
                         try(InputStream in=new FileInputStream(image)){
                             byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)zip.write(buffer,0,n);
                         }
-                        count++;zip.closeEntry();zip.putNextEntry(new ZipEntry("examples.jsonl"));
-                    }else{
-                        row.remove("image_file");zip.write((row.toString()+"\\n").getBytes("UTF-8"));count++;
-                    }
-                }else{zip.write((row.toString()+"\\n").getBytes("UTF-8"));count++;}
+                        zip.closeEntry();
+                    }else row.remove("image_file");
+                }
+                jsonl.append(row.toString()).append("\\n");count++;
             }
+            zip.putNextEntry(new ZipEntry("examples.jsonl"));
+            zip.write(jsonl.toString().getBytes("UTF-8"));
             zip.closeEntry();zip.finish();
             Toast.makeText(this,"AiTeach экспортирован: "+count+" примеров.",Toast.LENGTH_LONG).show();
         }catch(Exception e){
