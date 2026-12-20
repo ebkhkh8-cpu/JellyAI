@@ -117,6 +117,7 @@ public class JCodeActivity extends Activity {
         if(prompt==null)return;
         String q=prompt.getText().toString().trim();if(q.isEmpty())return;
         prompt.setText("");addTerminalLine("user",q);
+        if(q.startsWith("/")){runCommand(q);return;}
         if(looksLikeCodeTask(q)){
             latestPrompt=q;latestCode=generateStarterCode(q);
             addCodeBlock(latestCode);
@@ -188,11 +189,52 @@ public class JCodeActivity extends Activity {
 
     private String codeExtension(){
         String q=latestPrompt==null?"":latestPrompt.toLowerCase(java.util.Locale.ROOT);
-        if(q.contains("html")||q.contains("сайт")||q.contains("веб"))return ".html";
-        if(q.contains("javascript")||q.contains(" js"))return ".js";
-        if(q.contains("java")||q.contains("android"))return ".java";
-        if(q.contains("c++")||q.contains("cpp"))return ".cpp";
+        String c=latestCode==null?"":latestCode.trim().toLowerCase(java.util.Locale.ROOT);
+        if(q.contains("html")||q.contains("сайт")||q.contains("веб")||c.startsWith("<!doctype html")||c.startsWith("<html"))return ".html";
+        if(q.contains("css")||c.contains("color:")&&c.contains("{"))return ".css";
+        if(q.contains("typescript")||q.contains(" ts"))return ".ts";
+        if(q.contains("javascript")||q.contains(" js")||c.startsWith("const ")||c.startsWith("let ")||c.startsWith("function "))return ".js";
+        if(q.contains("kotlin")||q.contains(" kt"))return ".kt";
+        if(q.contains("java")||q.contains("android")||c.startsWith("public class "))return ".java";
+        if(q.contains("c++")||q.contains("cpp")||c.startsWith("#include"))return ".cpp";
+        if(q.contains("c#")||q.contains("csharp"))return ".cs";
+        if(q.contains("rust"))return ".rs";
+        if(q.contains(" go")||q.startsWith("go "))return ".go";
+        if(q.contains("php"))return ".php";
+        if(q.contains("ruby"))return ".rb";
+        if(q.contains("sql"))return ".sql";
+        if(q.contains("json")||c.startsWith("{")&&c.endsWith("}"))return ".json";
+        if(q.contains("xml"))return ".xml";
+        if(q.contains("yaml")||q.contains("yml"))return ".yaml";
+        if(q.contains("bash")||q.contains("shell"))return ".sh";
+        if(q.contains("markdown")||q.contains(".md"))return ".md";
         return ".py";
+    }
+
+    private void runCommand(String raw){
+        String[] parts=raw.trim().split("\\s+",2);
+        String command=parts[0].toLowerCase(java.util.Locale.ROOT);
+        String arg=parts.length>1?parts[1].trim():"";
+        switch(command){
+            case "/help":
+                addTerminalLine("system","КОМАНДЫ JELLYCODE\\n/help — список команд\\n/color [purple|blue|teal|pink] — цвет интерфейса\\n/dir — показать папки приложения\\n/clear — очистить терминал\\n/export — сохранить последний код\\n/model — информация о модели");break;
+            case "/color":
+                if(arg.isEmpty()){addTerminalLine("system","Используй /color purple, blue, teal или pink.");break;}
+                if(!java.util.Arrays.asList("purple","blue","teal","pink").contains(arg.toLowerCase(java.util.Locale.ROOT))){addTerminalLine("system","Неизвестный цвет.");break;}
+                getSharedPreferences("jelly_settings",0).edit().putString("theme_color",arg.toLowerCase(java.util.Locale.ROOT)).apply();
+                addTerminalLine("system","Цвет сохранён. Перезапусти экран для применения.");break;
+            case "/dir":
+                StringBuilder dirs=new StringBuilder("Папки приложения (только просмотр):\\n");
+                java.io.File[] files=getFilesDir().listFiles();if(files!=null)for(java.io.File f:files)dirs.append(f.isDirectory()?"[DIR] ":"[FILE] ").append(f.getName()).append('\\n');
+                addTerminalLine("system",dirs.toString());break;
+            case "/clear": transcript.removeAllViews();addTerminalLine("system","Терминал очищен.");break;
+            case "/export":
+                if(latestCode==null||latestCode.isEmpty()){addTerminalLine("system","Пока нет кода для экспорта.");break;}
+                if(!SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_EXPORT_CODE_FILE)){addTerminalLine("system","Установи JellyExport в разделе Плагины.");break;}
+                saveCodeAsFile(latestCode);break;
+            case "/model": addTerminalLine("system","JellyAI Ocean 2.0 Beta: подключена экспериментальная локальная логика, не полноценная обученная диалоговая нейросеть.");break;
+            default:addTerminalLine("system","Неизвестная команда. Введи /help.");
+        }
     }
 
     private void saveCodeAsFile(String code){
