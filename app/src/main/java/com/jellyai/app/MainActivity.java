@@ -224,6 +224,26 @@ public class MainActivity extends Activity {
         View mic=iconButton("mic",textColor,38,()->startVoiceInput());row.addView(mic,new LinearLayout.LayoutParams(dp(38),dp(42)));
         View send=iconButton("send",Color.WHITE,42,()->sendMessage());send.setBackground(shape(accent,24));row.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
         outer.addView(row);
+        LinearLayout modelBar=new LinearLayout(this);
+        modelBar.setGravity(Gravity.CENTER_VERTICAL);
+        modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
+        TextView activeModel=text("✦  JellyAI  ▾",12,accent);
+        activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        activeModel.setGravity(Gravity.CENTER);
+        activeModel.setPadding(dp(13),dp(8),dp(13),dp(8));
+        activeModel.setBackground(shape(light?0xffe9ded6:0xff493b35,22));
+        activeModel.setOnClickListener(v->showModelPicker());
+        modelBar.addView(activeModel,new LinearLayout.LayoutParams(-2,dp(36)));
+        View barSpacer=new View(this);
+        modelBar.addView(barSpacer,new LinearLayout.LayoutParams(0,dp(1),1));
+        TextView jcode=text("‹/›  JCode",12,textColor);
+        jcode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        jcode.setGravity(Gravity.CENTER);
+        jcode.setPadding(dp(14),dp(8),dp(14),dp(8));
+        jcode.setBackground(shape(light?0xffe7e5df:0xff3a3d42,22));
+        jcode.setOnClickListener(v->startActivity(new Intent(this,JCodeActivity.class)));
+        modelBar.addView(jcode,new LinearLayout.LayoutParams(-2,dp(36)));
+        outer.addView(modelBar);
         return outer;
     }
 
@@ -680,7 +700,22 @@ public class MainActivity extends Activity {
         try{for(android.speech.tts.Voice v:tts.getVoices())if("ru".equals(v.getLocale().getLanguage())){vs.add(v);ns.add(v.getName());}}catch(Exception ignored){}
         if(vs.isEmpty()){Toast.makeText(this,"Русские голоса не найдены",Toast.LENGTH_LONG).show();return;}new AlertDialog.Builder(this).setTitle("Русский голос").setItems(ns.toArray(new String[0]),(d,w)->{try{tts.setVoice(vs.get(w));getSharedPreferences("jelly_settings",0).edit().putString("tts_voice",vs.get(w).getName()).apply();}catch(Exception ignored){}}).show();
     }
-    private void showModelPicker(){new AlertDialog.Builder(this).setTitle("Модель").setSingleChoiceItems(new String[]{"JellyAI Sea 2.0 — локальная","Другие модели — пока не подключены"},0,(d,w)->{if(w==0){getSharedPreferences("jelly_settings",0).edit().putString("model","sea2").apply();d.dismiss();}else Toast.makeText(this,"Для другой модели нужен отдельный ИИ-движок или API. Сейчас его нет в приложении.",Toast.LENGTH_LONG).show();}).setNegativeButton("Закрыть",null).show();}
+    private void showModelPicker(){
+        String[] names={"JellyAI Sea 2.0 · чат","JellySea Painter · генерация изображений","JellyCode · программирование"};
+        new AlertDialog.Builder(this).setTitle("Выбрать модель").setItems(names,(d,w)->{
+            SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
+            if(w==0){
+                prefs.edit().putString("model","sea2").apply();
+                Toast.makeText(this,"Выбрана JellyAI Sea 2.0",Toast.LENGTH_SHORT).show();
+            }else if(w==1){
+                prefs.edit().putString("model","painter").apply();
+                Toast.makeText(this,"JellySea Painter выбрана. Генератор пока открывается через меню создания изображения.",Toast.LENGTH_LONG).show();
+            }else{
+                prefs.edit().putString("model","jcode").apply();
+                startActivity(new Intent(this,JCodeActivity.class));
+            }
+        }).show();
+    }
 
     private String russianLabel(String label){
         String x=label.toLowerCase(Locale.ROOT);
