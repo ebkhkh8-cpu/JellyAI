@@ -163,7 +163,7 @@ public class JCodeActivity extends Activity {
         if(q.contains("java")||q.contains("android")){
             return "public class MainActivity extends android.app.Activity {\n    @Override\n    protected void onCreate(android.os.Bundle state) {\n        super.onCreate(state);\n        android.widget.TextView view = new android.widget.TextView(this);\n        view.setText(\"Моё приложение\");\n        view.setTextSize(24);\n        view.setGravity(android.view.Gravity.CENTER);\n        setContentView(view);\n    }\n}";
         }
-        return "# "+request.replace("\\n"," ")+"\\n\\ndef main():\\n    # TODO: реализуй основную логику\\n    print(\\"Проект запущен\\")\\n\\nif __name__ == \\"__main__\\":\\n    main()";
+        return "# "+request.replace("\\n"," ")+"\\n\\ndef main():\\n    # TODO: реализуй основную логику\\n    print(\"Проект запущен\")\\n\\nif __name__ == \"__main__\":\\n    main()";
     }
 
     private void addTerminalLine(String role,String value){
