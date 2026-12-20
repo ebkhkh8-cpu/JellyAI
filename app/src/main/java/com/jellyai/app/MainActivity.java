@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         AiTeachManager.initialize(this);
+        ensureBuiltInReasoningPlugins();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         android.content.SharedPreferences settings=getSharedPreferences("jelly_settings",0);
         if(!settings.getBoolean("dialog_beta_migrated",false)){
@@ -74,6 +75,33 @@ public class MainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         scheduleSync();
         render();
+    }
+
+
+    private void ensureBuiltInReasoningPlugins(){
+        File dir=new File(getFilesDir(),"mods");
+        if(!dir.exists()&&!dir.mkdirs())return;
+        ensureReasoningPlugin(dir,"jellyultrathing.jmod","jellyultrathing","JellyUltraThing",SafeModManager.CAP_ULTRA_PLANNER,
+            "Расширенный режим генерации Sea 1.0 с увеличенным лимитом вывода.");
+        ensureReasoningPlugin(dir,"infthinking.jmod","infthinking","InfThinking",SafeModManager.CAP_INF_THINKING,
+            "Проверка ответа Sea 1.0 на пустой результат и утечки служебных маркеров.");
+    }
+
+    private void ensureReasoningPlugin(File dir,String fileName,String id,String name,String capability,String description){
+        File file=new File(dir,fileName);
+        if(SafeModManager.isCapabilityEnabled(this,capability))return;
+        try{
+            JSONObject manifest=new JSONObject();
+            manifest.put("format",SafeModManager.FORMAT);
+            manifest.put("id",id);
+            manifest.put("name",name);
+            manifest.put("version","1.0.0");
+            manifest.put("description",description);
+            JSONArray capabilities=new JSONArray();capabilities.put(capability);
+            manifest.put("capabilities",capabilities);
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            SafeModManager.validate(file);
+        }catch(Exception error){if(file.exists())file.delete();}
     }
 
     private void loadChats(){
