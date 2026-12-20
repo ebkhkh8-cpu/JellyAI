@@ -124,8 +124,8 @@ public final class JellySeaTextGenerator {
     }
 
     private int sampleTopK(float[] logits,ByteArrayOutputStream generated,Random random){
-        final int topK=1;
-        final double temperature=1.0;
+        final int topK=3;
+        final double temperature=0.82;
         int[] indexes=new int[topK];
         double[] values=new double[topK];
         for(int i=0;i<topK;i++){indexes[i]=-1;values[i]=Double.NEGATIVE_INFINITY;}
