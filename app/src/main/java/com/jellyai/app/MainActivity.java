@@ -62,6 +62,10 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        android.content.SharedPreferences settings=getSharedPreferences("jelly_settings",0);
+        if(!settings.getBoolean("dialog_beta_migrated",false)){
+            settings.edit().putString("chat_model","dialog_beta").putBoolean("dialog_beta_migrated",true).apply();
+        }
         loadChats();
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru","RU"));ttsReady=true;selectPreferredRussianVoice();}});
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
