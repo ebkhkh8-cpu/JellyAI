@@ -835,7 +835,8 @@ public class MainActivity extends Activity {
         intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
         addModCard(list,"JellyAI Core","Системный компонент","Базовая инфраструктура приложения и безопасная загрузка плагинов.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
-        addModCard(list,"JellyExport","Экспорт кода в файлы","Сохраняет код из JellyCode с расширением по языку: .py, .html, .js, .java, .cpp и другие. Для активации импортируй манифест JellyExport.jmod.","ГОТОВ К УСТАНОВКЕ",false);
+        boolean exportInstalled=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_EXPORT_CODE_FILE);
+        addModCard(list,"JellyExport","Экспорт кода в файлы","Сохраняет код из JellyCode с расширением по языку: .py, .html, .js, .java, .cpp и другие. Нажми на карточку, чтобы установить.",exportInstalled?"УСТАНОВЛЕН · НАЖМИ ДЛЯ ИНФОРМАЦИИ":"НАЖМИ, ЧТОБЫ УСТАНОВИТЬ",false);
         addModCard(list,"Commands","Команды JellyCode","Команды /help, /color, /dir, /clear и /export доступны в терминале JellyCode.","ВСТРОЕННЫЕ КОМАНДЫ",false);
         addModCard(list,"JellyUltraThing","Расширенный планировщик задач","Потребует подключённую обученную модель и реальные инструменты поиска. Пока недоступен: не имитирует размышления.","ТРЕБУЕТ МОДЕЛЬ",false);
         addModCard(list,"InfThinking","Продолжение работы над задачей","Цикл проверки результата и доработок появится после подключения модели и инструментов. Не запускает бесконечные циклы.","ТРЕБУЕТ МОДЕЛЬ",false);
@@ -871,7 +872,49 @@ public class MainActivity extends Activity {
         TextView sub=text(subtitle,12,muted);LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(4);card.addView(sub,sl);
         TextView desc=text(description,12,muted);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.topMargin=dp(8);card.addView(desc,dl);
         TextView badge=text(state,10,accent);badge.setTypeface(null,Typeface.BOLD);LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(-1,-2);bl.topMargin=dp(10);card.addView(badge,bl);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v->showPluginDetails(name,subtitle,description,state,system));
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);parent.addView(card,cp);
+    }
+
+    private void showPluginDetails(String name,String subtitle,String description,String state,boolean system){
+        boolean export=name.equals("JellyExport");
+        boolean installed=export&&SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_EXPORT_CODE_FILE);
+        String message=description+"\\n\\nСтатус: "+state;
+        if(export)message+="\\n\\nУстановка добавит безопасный манифест в локальную папку плагинов. Никакой внешний код не запускается.";
+        else if(name.equals("JellyUltraThing")||name.equals("InfThinking")||name.equals("MyAPIKey")||name.equals("Toucher"))
+            message+="\\n\\nЭтот плагин пока не реализован и установить его нельзя. Карточка показывает планируемую функцию, а не готовое расширение.";
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setMessage(message)
+            .setPositiveButton(export?(installed?"ОК":"Установить"):"Понятно",(d,w)->{if(export&&!installed)installBuiltinJellyExport();})
+            .setNegativeButton("Закрыть",null).create();
+        dialog.show();
+    }
+
+    private void installBuiltinJellyExport(){
+        File dir=new File(getFilesDir(),"mods");
+        File file=new File(dir,"JellyExport.jmod");
+        try{
+            if(!dir.exists()&&!dir.mkdirs())throw new IOException("Не удалось создать папку плагинов");
+            if(!file.exists()){
+                JSONObject manifest=new JSONObject();
+                manifest.put("format",SafeModManager.FORMAT);
+                manifest.put("id","jellyexport");
+                manifest.put("name","JellyExport");
+                manifest.put("version","1.0.0");
+                manifest.put("description","Экспорт кода JellyCode в отдельные файлы с корректными расширениями.");
+                JSONArray capabilities=new JSONArray();
+                capabilities.put(SafeModManager.CAP_EXPORT_CODE_FILE);
+                manifest.put("capabilities",capabilities);
+                try(FileOutputStream out=new FileOutputStream(file)){out.write(manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            }
+            SafeModManager.validate(file);
+            Toast.makeText(this,"JellyExport установлен и активирован.",Toast.LENGTH_LONG).show();
+            showMods();
+        }catch(Exception e){
+            if(file.exists())file.delete();
+            Toast.makeText(this,"Не удалось установить JellyExport: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void pickModFile(){
