@@ -2,6 +2,7 @@ package com.jellyai.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import androidx.work.Constraints;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
@@ -9,52 +10,108 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.UUID;
 
-/** Explicitly opt-in, on-device collection of short dialogue examples for AiTeach. */
+/** Opt-in, on-device AiTeach dataset collector for dialogue, grammar and image-label examples. */
 public final class AiTeachConversationBridge {
+    private static final String PREFS = "aiteach_pending";
+    private static final String KEY = "examples";
     private AiTeachConversationBridge() {}
 
-    public static synchronized void record(Context context, String question, String answer) {
-        SharedPreferences settings=context.getSharedPreferences("jelly_settings",0);
-        if(!settings.getBoolean("aiteach_learn_from_chat",false)) return;
-        String q=clean(question), a=clean(answer);
-        if(q.isEmpty()||a.isEmpty()) return;
-        SharedPreferences store=context.getSharedPreferences("aiteach_pending",0);
-        JSONArray items;
-        try { items=new JSONArray(store.getString("examples","[]")); }
-        catch(Exception e) { items=new JSONArray(); }
+    public static void record(Context context, String question, String answer) {
+        add(context, "dialogue", question, answer, null);
+    }
+
+    public static void recordGrammarCorrection(Context context, String original, String corrected) {
+        add(context, "grammar", original, corrected, null);
+    }
+
+    /** Copies a user-selected image into app-private storage and pairs it with on-device labels. */
+    public static void recordImageLabels(Context context, Uri source, String labels) {
+        if (!isEnabled(context) || source == null || clean(labels).isEmpty()) return;
+        File saved = null;
         try {
-            JSONObject item=new JSONObject();
-            item.put("text",q+" "+a);
-            items.put(item);
-            while(items.length()>40) {
-                JSONArray trimmed=new JSONArray();
-                for(int i=items.length()-40;i<items.length();i++) trimmed.put(items.get(i));
-                items=trimmed;
+            File dir = new File(context.getFilesDir(), "aiteach/images");
+            if (!dir.exists() && !dir.mkdirs()) return;
+            saved = new File(dir, UUID.randomUUID().toString() + ".img");
+            try (InputStream in = context.getContentResolver().openInputStream(source);
+                 FileOutputStream out = new FileOutputStream(saved)) {
+                if (in == null) return;
+                byte[] buffer = new byte[8192]; int n; long total = 0;
+                while ((n = in.read(buffer)) != -1) {
+                    total += n;
+                    if (total > 8L * 1024 * 1024) { out.close(); saved.delete(); return; }
+                    out.write(buffer, 0, n);
+                }
             }
-            store.edit().putString("examples",items.toString()).apply();
-        } catch(Exception ignored) { return; }
-        Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_REQUIRED).setRequiresBatteryNotLow(true).build();
-        OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(AiTeachBootstrapWorker.class).setConstraints(constraints).addTag("aiteach-training").build();
-        WorkManager.getInstance(context.getApplicationContext()).enqueueUniqueWork("aiteach-dialogue-training",ExistingWorkPolicy.KEEP,request);
+            add(context, "image", "изображение", "На изображении: " + clean(labels), saved.getAbsolutePath());
+        } catch (Exception ignored) { if (saved != null) saved.delete(); }
     }
 
-    static String[] pending(Context context) {
+    private static boolean isEnabled(Context context) {
+        return context.getSharedPreferences("jelly_settings", 0).getBoolean("aiteach_learn_from_chat", false);
+    }
+
+    private static synchronized void add(Context context, String type, String input, String target, String imagePath) {
+        if (!isEnabled(context)) return;
+        String in = clean(input), out = clean(target);
+        if (in.isEmpty() || out.isEmpty()) return;
+        SharedPreferences store = context.getSharedPreferences(PREFS, 0);
+        JSONArray items;
+        try { items = new JSONArray(store.getString(KEY, "[]")); } catch (Exception e) { items = new JSONArray(); }
         try {
-            JSONArray items=new JSONArray(context.getSharedPreferences("aiteach_pending",0).getString("examples","[]"));
-            String[] out=new String[items.length()];
-            for(int i=0;i<items.length();i++) out[i]=items.optJSONObject(i)==null?"":items.optJSONObject(i).optString("text","");
-            return out;
-        } catch(Exception e) { return new String[0]; }
+            JSONObject item = new JSONObject(); item.put("type", type); item.put("input", in); item.put("target", out);
+            item.put("text", type.equals("grammar")
+                ? "исправление грамматики исходный текст " + in + " правильный вариант " + out
+                : type.equals("image") ? "изображение содержит " + out : in + " " + out);
+            if (imagePath != null) item.put("image_file", imagePath);
+            items.put(item);
+            while (items.length() > 100) {
+                JSONObject removed = items.optJSONObject(0);
+                if (removed != null && removed.has("image_file")) { File old = new File(removed.optString("image_file", "")); if (old.isFile()) old.delete(); }
+                JSONArray trimmed = new JSONArray();
+                for (int i = items.length() - 100; i < items.length(); i++) trimmed.put(items.get(i));
+                items = trimmed;
+            }
+            store.edit().putString(KEY, items.toString()).apply(); schedule(context);
+        } catch (Exception ignored) {}
     }
 
-    static void clearPending(Context context) {
-        context.getSharedPreferences("aiteach_pending",0).edit().putString("examples","[]").apply();
+    private static void schedule(Context context) {
+        Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_REQUIRED).setRequiresBatteryNotLow(true).build();
+        OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(AiTeachBootstrapWorker.class).setConstraints(constraints).addTag("aiteach-training").build();
+        WorkManager.getInstance(context.getApplicationContext()).enqueueUniqueWork("aiteach-dialogue-training", ExistingWorkPolicy.KEEP, request);
+    }
+
+    static synchronized String[] pending(Context context) {
+        try {
+            JSONArray items = new JSONArray(context.getSharedPreferences(PREFS, 0).getString(KEY, "[]"));
+            String[] out = new String[items.length()];
+            for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); out[i] = item == null ? "" : item.optString("text", ""); }
+            return out;
+        } catch (Exception e) { return new String[0]; }
+    }
+
+    static synchronized void clearPending(Context context) { context.getSharedPreferences(PREFS, 0).edit().putString(KEY, "[]").apply(); }
+
+    public static synchronized void clearAll(Context context) {
+        clearPending(context);
+        File images = new File(context.getFilesDir(), "aiteach/images"); File[] files = images.listFiles();
+        if (files != null) for (File file : files) if (file.isFile()) file.delete();
+        context.getSharedPreferences("aiteach_state", 0).edit().clear().apply();
+        deleteTree(new File(context.getFilesDir(), "aiteach/checkpoints"));
+    }
+
+    private static void deleteTree(File file) {
+        if (file == null || !file.exists()) return; File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteTree(child); file.delete();
     }
 
     private static String clean(String value) {
-        if(value==null) return "";
-        String s=value.replaceAll("\\s+"," ").trim();
-        return s.length()>600?s.substring(0,600):s;
+        if (value == null) return ""; String s = value.replaceAll("\\s+", " ").trim();
+        return s.length() > 1200 ? s.substring(0, 1200) : s;
     }
 }
