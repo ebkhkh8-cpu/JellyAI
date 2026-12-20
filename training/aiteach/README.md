@@ -25,3 +25,20 @@ Only after this succeeds should model width, layer count, context length, and da
 - Vision Learning is a separate image-text pipeline; text-only training does not teach image understanding.
 
 The actual training engine is not implemented in this directory yet.
+
+
+## Android bootstrap status
+
+The app now calls `AiTeachManager.initialize(this)` during MainActivity startup.
+The manager enqueues a unique WorkManager bootstrap task. The worker creates
+private app-storage directories:
+
+- `files/aiteach/datasets`
+- `files/aiteach/checkpoints`
+
+It records `training_engine_pending` in the `aiteach_state` preferences.
+This is an installation/bootstrap milestone only. **It does not train model
+weights yet.** The Transformer forward/backward/optimizer implementation,
+dataset readers, resource/thermal gates, and training monitor remain future
+work. Do not display an "actively training" status until those components
+are implemented and verified.
