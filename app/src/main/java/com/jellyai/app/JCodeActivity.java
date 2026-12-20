@@ -56,6 +56,24 @@ public class JCodeActivity extends Activity {
         modelLabel=label("JellyCode Beta  ▾",12,PURPLE);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
         modelLabel.setOnClickListener(v->showModelInfo());header.addView(modelLabel);
         root.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout modes=new LinearLayout(this);modes.setGravity(Gravity.CENTER_VERTICAL);modes.setPadding(dp(2),dp(3),dp(2),dp(5));
+        Spinner thinking=new Spinner(this);
+        String[] thinkingNames={"Быстро","Обычно","Глубже"};
+        android.widget.ArrayAdapter<String> thinkingAdapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,thinkingNames);
+        thinking.setAdapter(thinkingAdapter);
+        String savedLevel=getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal");
+        thinking.setSelection("fast".equals(savedLevel)?0:("deep".equals(savedLevel)?2:1));
+        thinking.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+            public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",pos==0?"fast":(pos==2?"deep":"normal")).apply();}
+        });
+        modes.addView(thinking,new LinearLayout.LayoutParams(dp(125),dp(40)));
+        CheckBox searchToggle=new CheckBox(this);searchToggle.setText("Поиск");searchToggle.setTextColor(MUTED);
+        searchToggle.setTextSize(12);searchToggle.setButtonTintList(android.content.res.ColorStateList.valueOf(PURPLE));
+        searchToggle.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
+        searchToggle.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
+        modes.addView(searchToggle,new LinearLayout.LayoutParams(-2,dp(40)));
+        root.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
 
         TextView divider=label("────────────────────────────────────────",10,0xff33343a);
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(10)));
@@ -103,13 +121,15 @@ public class JCodeActivity extends Activity {
             saveExampleSilently(q,latestCode);
             return;
         }
-        addTerminalLine("system","Думаю…");
+        String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal");
+        boolean forceSearch=getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false);
+        addTerminalLine("system",forceSearch?"Ищу информацию и проверяю найденный материал…":("Обрабатываю запрос · режим "+("deep".equals(level)?"глубокий":("fast".equals(level)?"быстрый":"обычный"))+"…"));
         new Thread(()->{
             String answer=null;
             try{
                 JellySeaModel model=new JellySeaModel(this);
-                answer=model.reply(q,"dialog_beta");
-                if(answer==null)answer=model.searchOnline(q);
+                answer=forceSearch?model.searchOnline(q):model.reply(q,"dialog_beta");
+                if(answer==null&&!forceSearch)answer=model.searchOnline(q);
                 if(answer==null)answer=new BetaDialogueEngine(this).reply(q,new JSONArray());
             }catch(Exception ignored){answer="Не удалось обработать сообщение. Попробуй переформулировать вопрос.";}
             final String result=answer;
