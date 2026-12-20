@@ -66,7 +66,9 @@ public final class AiTeachTinyLanguageModel {
         }
     }
 
-    public static TrainingResult train(Context context, int epochs) throws IOException {
+    public static TrainingResult train(Context context, int epochs) throws IOException { return train(context, epochs, new String[0]); }
+
+    public static TrainingResult train(Context context, int epochs, String[] extraExamples) throws IOException {
         File root = new File(context.getFilesDir(), "aiteach/checkpoints");
         if (!root.exists() && !root.mkdirs()) throw new IOException("Cannot create checkpoint folder");
         List<List<String>> sentences = new ArrayList<>();
@@ -87,6 +89,13 @@ public final class AiTeachTinyLanguageModel {
         vocab.add(0, "<unk>");
         Map<String,Integer> ids = new HashMap<>();
         for (int i=0;i<vocab.size();i++) ids.put(vocab.get(i), i);
+
+        if (extraExamples != null) {
+            for (String example : extraExamples) {
+                List<String> tokens = tokenize(example == null ? "" : example);
+                if (tokens.size() >= 2) sentences.add(tokens);
+            }
+        }
 
         int n = vocab.size();
         float[] input = new float[n * DIM];
