@@ -18,7 +18,7 @@ public class JellySeaModel {
         Double n=calc(q);if(n!=null)return "Получилось: "+fmt(n)+".";
         if(has(q,"привет","здравствуй","доброе утро","добрый вечер","хай","hello","hi"))return "Привет! Рада тебя видеть в чате. Что сегодня обсудим?";
         if(identityIntent(q)||has(q,"как тебя зовут","твое имя","твоё имя","расскажи о себе","что ты умеешь","твои возможности","who are you","what are you"))
-            return "Я JellyAI Ocean (1) — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с локальной базой знаний, озвучивать ответы и распознавать некоторые объекты на фото. В бета-версии могу создавать изображения. Я пока не большая языковая модель уровня Claude: мои ответы и распознавание ограничены подключёнными инструментами.";
+            return "Я JellyAI Sea 2.0 — экспериментальный помощник в этом приложении. Умею вести несколько чатов, решать простые примеры, искать справочную информацию, работать с локальной базой знаний, озвучивать ответы и распознавать некоторые объекты на фото. В бета-версии могу создавать изображения. Я пока не большая языковая модель уровня Claude: мои ответы и распознавание ограничены подключёнными инструментами.";
         if(has(q,"как дела","как ты","как поживаешь"))return "Всё хорошо — готова помочь 🙂 А у тебя что нового?";
         if(has(q,"спасибо","благодарю"))return "Всегда пожалуйста! Если появится ещё вопрос — разберёмся.";
         String poem=poemReply(q);
@@ -119,14 +119,14 @@ public class JellySeaModel {
         try{
             String api="https://ru.wikipedia.org/w/api.php?action=query&list=search&srsearch="+URLEncoder.encode(query,"UTF-8")+"&format=json&utf8=1&srlimit=1";
             c=(HttpURLConnection)new URL(api).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
-            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 (Android educational app)");
+            c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             String json=read(c.getInputStream());JSONArray hits=new JSONObject(json).getJSONObject("query").getJSONArray("search");
             if(hits.length()==0)return null;String title=hits.getJSONObject(0).optString("title","");
             c.disconnect();c=null;
             String url="https://ru.wikipedia.org/api/rest_v1/page/summary/"+URLEncoder.encode(title.replace(' ','_'),"UTF-8");
             c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(7000);
-            c.setRequestProperty("User-Agent","JellyAI-Ocean/1.3 (Android educational app)");
+            c.setRequestProperty("User-Agent","JellyAI-Sea/2.0 (Android educational app)");
             if(c.getResponseCode()!=200)return null;
             JSONObject page=new JSONObject(read(c.getInputStream()));String extract=page.optString("extract","");
             if(extract.isEmpty())return null;
