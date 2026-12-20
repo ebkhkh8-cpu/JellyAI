@@ -36,10 +36,12 @@ import java.util.*;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class MainActivity extends Activity {
     private static final String STORE="jelly_chats";
-    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404, PICK_MODEL=405, PICK_MOD=406;
+    private static final int PICK_IMAGE=401, EXPORT_MEMORY=402, IMPORT_MEMORY=403, REQUEST_AUDIO=404, PICK_MODEL=405, PICK_MOD=406, EXPORT_AITEACH=407;
     private JSONArray chats;
     private String currentId;
     private boolean light=false;
@@ -365,6 +367,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==EXPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){writeBackup(data.getData());return;}
+        if(requestCode==EXPORT_AITEACH&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){writeAiTeachDataset(data.getData());return;}
         if(requestCode==IMPORT_MEMORY&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){readBackup(data.getData());return;}
         if(requestCode==PICK_MODEL&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
             importPainterModel(data.getData());return;
@@ -828,6 +831,7 @@ public class MainActivity extends Activity {
         CheckBox teachMode=new CheckBox(this);teachMode.setText("Разрешить AiTeach учиться на диалогах, изображениях и исправлениях грамматики");teachMode.setTextColor(textColor);teachMode.setChecked(prefs.getBoolean("aiteach_learn_from_chat",false));teachMode.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("aiteach_learn_from_chat",v).apply());box.addView(teachMode);
         TextView teachInfo=text("При включении AiTeach локально сохраняет пары вопрос–ответ, результаты распознавания прикреплённых изображений и только подтверждённые тобой исправления текста. Примеры используются для маленького экспериментального обучения на телефоне. Ничего не отправляется в интернет. Изображения копируются в приватную память приложения.",11,muted);box.addView(teachInfo);
         addSettingsAction(box,"Очистить память AiTeach","Удалить примеры, копии изображений и локальный экспериментальный checkpoint",()->new AlertDialog.Builder(this).setTitle("Очистить AiTeach?").setMessage("Все собранные примеры и локальные веса AiTeach будут удалены с этого телефона.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{AiTeachConversationBridge.clearAll(this);Toast.makeText(this,"Локальные данные AiTeach удалены.",Toast.LENGTH_LONG).show();}).show());
+        addSettingsAction(box,"Экспортировать набор AiTeach","ZIP с диалогами, исправлениями и изображениями для последующего обучения Ocean 2.1",()->{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/zip");intent.putExtra(Intent.EXTRA_TITLE,"AiTeach-Ocean21-dataset.zip");startActivityForResult(intent,EXPORT_AITEACH);});
         addPreferenceSpinner(box,"Усилия поиска и подготовки ответа",new String[]{"Быстрый","Medium","Максимум"}, "reasoning_level",new String[]{"fast","medium","max"});
         TextView effortInfo=text("Быстрый — меньше вариантов поиска. Medium — обычный режим. Максимум — проверяет больше результатов. Это не раскрывает скрытые мысли и не превращает текущую бета-логику в большую языковую модель.",11,muted);
         LinearLayout.LayoutParams effortInfoLp=new LinearLayout.LayoutParams(-1,-2);effortInfoLp.topMargin=dp(3);box.addView(effortInfo,effortInfoLp);
@@ -1147,6 +1151,40 @@ public class MainActivity extends Activity {
         }
         root.put("knowledge",knowledge);
         return root;
+    }
+
+    private void writeAiTeachDataset(Uri uri){
+        int count=0;
+        try(ZipOutputStream zip=new ZipOutputStream(getContentResolver().openOutputStream(uri))){
+            if(zip==null)throw new IOException("Не удалось открыть файл экспорта");
+            JSONArray examples=AiTeachConversationBridge.dataset(this);
+            zip.putNextEntry(new ZipEntry("examples.jsonl"));
+            for(int i=0;i<examples.length();i++){
+                JSONObject source=examples.optJSONObject(i);if(source==null)continue;
+                JSONObject row=new JSONObject(source.toString());
+                String imagePath=row.optString("image_file","");
+                if(!imagePath.isEmpty()){
+                    File image=new File(imagePath);
+                    if(image.isFile()){
+                        String entry="images/"+image.getName();
+                        row.remove("image_file");row.put("image",entry);
+                        zip.write((row.toString()+"\\n").getBytes("UTF-8"));
+                        zip.closeEntry();
+                        zip.putNextEntry(new ZipEntry(entry));
+                        try(InputStream in=new FileInputStream(image)){
+                            byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)zip.write(buffer,0,n);
+                        }
+                        count++;zip.closeEntry();zip.putNextEntry(new ZipEntry("examples.jsonl"));
+                    }else{
+                        row.remove("image_file");zip.write((row.toString()+"\\n").getBytes("UTF-8"));count++;
+                    }
+                }else{zip.write((row.toString()+"\\n").getBytes("UTF-8"));count++;}
+            }
+            zip.closeEntry();zip.finish();
+            Toast.makeText(this,"AiTeach экспортирован: "+count+" примеров.",Toast.LENGTH_LONG).show();
+        }catch(Exception e){
+            Toast.makeText(this,"Не удалось экспортировать AiTeach: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void writeBackup(Uri uri){
