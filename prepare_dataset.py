@@ -60,7 +60,7 @@ def main():
  if not a.skip_hf:
   try:
    from datasets import load_dataset
-   ds=load_dataset(a.hf_dataset,split="train");added=0
+   ds=load_dataset(a.hf_dataset,split="train",trust_remote_code=True);added=0
    for x in ds:
     q=str(x.get("instruction",x.get("question",""))).strip();extra=str(x.get("input","")).strip();ans=str(x.get("output",x.get("answer",""))).strip()
     if extra:q+="\n"+extra
@@ -68,7 +68,7 @@ def main():
     if re.search(r"import\s+\w+|def\s+\w+\s*\(|<html|SELECT\s+\w+",q+"\n"+ans,re.I):continue
     rows.append({"messages":[{"role":"user","content":q},{"role":"assistant","content":ans}]});added+=1
     if added>=a.hf_limit:break
-   print("HF filtered examples:",added)
+   print("HF filtered examples:",added)\n   if added < 500: raise RuntimeError(f"Only {added} safe HF examples were loaded; refusing to train on tiny fallback data.")
   except Exception as e:print("HF unavailable; built-in data used:",repr(e))
  seen=set();out=[]
  for row in rows:
