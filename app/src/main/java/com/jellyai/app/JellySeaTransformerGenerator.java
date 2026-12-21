@@ -31,7 +31,8 @@ public final class JellySeaTransformerGenerator {
             File model=copyAsset("models/jelly_sea.onnx","jelly_sea.onnx");
             String tokenizerJson=readAsset("models/tokenizer.json");
             ByteLevelBpeTokenizer tokenizer=new ByteLevelBpeTokenizer(tokenizerJson);
-            String prefix=(history==null?"":history.trim()+"\n")+
+            String normalizedHistory=history==null?"":history.trim().replace("Пользователь:","<|user|>").replace("Ассистент:","<|assistant|>");
+            String prefix=(normalizedHistory.isEmpty()?"":normalizedHistory+" <|end|>\n")+
                 (code?"Режим: программирование. Пиши полный, запускаемый код, указывай язык и не подменяй код описанием.\n":"")+
                 "<|user|> "+prompt.trim()+" <|end|>\n<|assistant|>";
             int[] encoded=tokenizer.encode(prefix);
