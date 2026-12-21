@@ -30,7 +30,8 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install torch 'tokenizers==0.21.4' onnx onnxruntime
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install 'tokenizers==0.21.4' onnx onnxruntime
       - name: Compile Python sources
         run: python -m py_compile model_transformer.py train_transformer.py prepare_dataset.py tokenizer_train.py export_onnx.py
       - name: Prepare deterministic local dialogue data
