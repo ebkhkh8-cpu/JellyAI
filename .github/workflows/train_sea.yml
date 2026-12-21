@@ -47,11 +47,11 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install 'tokenizers==0.21.4' 'datasets==3.3.2' onnx onnxruntime
       - name: Restore previous checkpoint artifact
-        if: ${{ inputs.resume_from_artifact != '' }}
+        if: ${{ github.event.inputs.resume_from_artifact != '' }}
         uses: dawidd6/action-download-artifact@v6
         with:
           workflow: train_sea.yml
-          name: ${{ inputs.resume_from_artifact }}
+          name: ${{ github.event.inputs.resume_from_artifact }}
           path: resume
           search_artifacts: true
           if_no_artifact_found: fail
@@ -63,13 +63,13 @@ jobs:
           test -f resume/tokenizer.json
           cp resume/tokenizer.json tokenizer.json
       - name: Train BPE tokenizer
-        if: ${{ inputs.resume_from_artifact == '' }}
+        if: ${{ github.event.inputs.resume_from_artifact == '' }}
         run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
       - name: Train Transformer
         run: |
           RESUME_ARG=""
           if [ -f resume/checkpoint.pt ]; then RESUME_ARG="--resume resume/checkpoint.pt"; fi
-          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "${{ inputs.epochs }}" --batch-size "${{ inputs.batch_size }}" --checkpoint checkpoint.pt $RESUME_ARG
+          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "${{ github.event.inputs.epochs || '5' }}" --batch-size "${{ github.event.inputs.batch_size || '16' }}" --checkpoint checkpoint.pt $RESUME_ARG
       - name: Export and validate ONNX
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
       - name: Upload trained model
