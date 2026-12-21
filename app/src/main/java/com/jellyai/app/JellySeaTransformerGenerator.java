@@ -13,7 +13,7 @@ public final class JellySeaTransformerGenerator {
     public interface ProgressListener { void onProgress(String status,String detail); }
     private final Context context;
     private volatile String lastError="Генерация ещё не запускалась.";
-    private static final int MAX_CONTEXT=256, MAX_NEW=160;
+    private static final int MAX_CONTEXT=256, MAX_NEW=240;
     public JellySeaTransformerGenerator(Context c){context=c.getApplicationContext();}
     public String getLastError(){return lastError;}
     public String generate(String prompt){return generate(prompt,"medium","",null);}
