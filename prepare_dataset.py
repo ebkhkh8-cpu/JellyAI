@@ -38,18 +38,18 @@ SEEDS=[
 ]
 
 SEEDS.extend([
-("Напиши функцию Python для сложения двух чисел","\`\`\`python\ndef add(a, b):\n    return a + b\n\`\`\`"),
-("Напиши HTML-страницу с заголовком","\`\`\`html\n<!doctype html>\n<html lang=\"ru\">\n<head><meta charset=\"utf-8\"><title>Моя страница</title></head>\n<body><h1>Привет, мир!</h1></body>\n</html>\n\`\`\`"),
-("Создай кнопку на JavaScript","\`\`\`html\n<button id=\"hello\">Нажми</button>\n<script>\ndocument.querySelector('#hello').addEventListener('click', () => alert('Привет!'));\n</script>\n\`\`\`"),
-("Напиши класс Java для простого счётчика","\`\`\`java\npublic class Counter {\n    private int value;\n    public void increment() { value++; }\n    public int getValue() { return value; }\n}\n\`\`\`"),
-("Как прочитать файл в Python?","Используй pathlib:\n\`\`\`python\nfrom pathlib import Path\ntext = Path('notes.txt').read_text(encoding='utf-8')\nprint(text)\n\`\`\`"),
-("Напиши CSS для тёмной карточки","\`\`\`css\n.card {\n  background: #151515;\n  color: #f5f5f5;\n  border: 1px solid #333;\n  border-radius: 16px;\n  padding: 20px;\n}\n\`\`\`"),
-("Напиши функцию JavaScript, которая проверяет чётность числа","\`\`\`javascript\nfunction isEven(number) {\n  return number % 2 === 0;\n}\n\`\`\`"),
-("Создай простой цикл на Python","\`\`\`python\nfor number in range(1, 6):\n    print(number)\n\`\`\`"),
-("Напиши Kotlin-функцию приветствия","\`\`\`kotlin\nfun greeting(name: String): String {\n    return \"Привет, $name!\"\n}\n\`\`\`"),
-("Как обработать ошибку в Python?","\`\`\`python\ntry:\n    value = int(input('Число: '))\nexcept ValueError:\n    print('Нужно ввести целое число')\n\`\`\`"),
-("Создай JSON-объект пользователя","\`\`\`json\n{\n  \"name\": \"Alex\",\n  \"active\": true,\n  \"level\": 1\n}\n\`\`\`"),
-("Напиши SQL-запрос для выборки пользователей","\`\`\`sql\nSELECT id, name FROM users ORDER BY name;\n\`\`\`"),
+("Напиши функцию Python для сложения двух чисел","```python\ndef add(a, b):\n    return a + b\n```"),
+("Напиши HTML-страницу с заголовком","```html\n<!doctype html>\n<html lang=\"ru\">\n<head><meta charset=\"utf-8\"><title>Моя страница</title></head>\n<body><h1>Привет, мир!</h1></body>\n</html>\n```"),
+("Создай кнопку на JavaScript","```html\n<button id=\"hello\">Нажми</button>\n<script>\ndocument.querySelector('#hello').addEventListener('click', () => alert('Привет!'));\n</script>\n```"),
+("Напиши класс Java для простого счётчика","```java\npublic class Counter {\n    private int value;\n    public void increment() { value++; }\n    public int getValue() { return value; }\n}\n```"),
+("Как прочитать файл в Python?","Используй pathlib:\n```python\nfrom pathlib import Path\ntext = Path('notes.txt').read_text(encoding='utf-8')\nprint(text)\n```"),
+("Напиши CSS для тёмной карточки","```css\n.card {\n  background: #151515;\n  color: #f5f5f5;\n  border: 1px solid #333;\n  border-radius: 16px;\n  padding: 20px;\n}\n```"),
+("Напиши функцию JavaScript, которая проверяет чётность числа","```javascript\nfunction isEven(number) {\n  return number % 2 === 0;\n}\n```"),
+("Создай простой цикл на Python","```python\nfor number in range(1, 6):\n    print(number)\n```"),
+("Напиши Kotlin-функцию приветствия","```kotlin\nfun greeting(name: String): String {\n    return \"Привет, $name!\"\n}\n```"),
+("Как обработать ошибку в Python?","```python\ntry:\n    value = int(input('Число: '))\nexcept ValueError:\n    print('Нужно ввести целое число')\n```"),
+("Создай JSON-объект пользователя","```json\n{\n  \"name\": \"Alex\",\n  \"active\": true,\n  \"level\": 1\n}\n```"),
+("Напиши SQL-запрос для выборки пользователей","```sql\nSELECT id, name FROM users ORDER BY name;\n```"),
 ("Объясни, как исправить IndexError в Python","IndexError появляется, когда индекс выходит за границы списка. Проверь длину списка перед обращением к элементу."),
 ])
 
