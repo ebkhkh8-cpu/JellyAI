@@ -1,17 +1,22 @@
 name: JellyAI Sea Transformer training and ONNX export
 
 on:
+  push:
+    branches:
+      - sea-transformer-bpe-prototype
+    paths:
+      - ".github/workflows/train_sea.yml"
   workflow_dispatch:
     inputs:
       epochs:
         description: Training epochs per run
         required: true
-        default: "1"
+        default: "5"
         type: string
       batch_size:
         description: Batch size
         required: true
-        default: "4"
+        default: "16"
         type: string
       resume_from_artifact:
         description: Previous artifact name (blank means fresh training)
