@@ -8,6 +8,11 @@ on:
     paths:
       - ".github/workflows/train_sea.yml"
       - "tokenizer_train.py"
+      - "prepare_dataset.py"
+      - "train_transformer.py"
+      - "model_transformer.py"
+      - "export_onnx.py"
+      - "app/src/main/**"
   workflow_dispatch:
     inputs:
       epochs:
