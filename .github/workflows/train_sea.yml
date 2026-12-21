@@ -1,0 +1,66 @@
+name: JellyAI Sea Transformer training and ONNX export
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: Training epochs per run
+        required: true
+        default: "1"
+        type: string
+      batch_size:
+        description: Batch size
+        required: true
+        default: "4"
+        type: string
+      resume_from_artifact:
+        description: Previous artifact name (blank means fresh training)
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: read
+jobs:
+  train-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && python -m pip install torch tokenizers datasets onnx onnxruntime
+      - name: Restore previous checkpoint artifact
+        if: \${{ inputs.resume_from_artifact != '' }}
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: train_sea.yml
+          name: \${{ inputs.resume_from_artifact }}
+          path: resume
+          search_artifacts: true
+          if_no_artifact_found: fail
+      - name: Prepare clean Russian dialogue dataset
+        run: python prepare_dataset.py --output dataset.jsonl
+      - name: Reuse tokenizer when resuming
+        if: \${{ inputs.resume_from_artifact != '' }}
+        run: if [ -f resume/tokenizer.json ]; then cp resume/tokenizer.json tokenizer.json; else echo "Previous tokenizer missing"; exit 1; fi
+      - name: Train BPE tokenizer
+        if: \${{ inputs.resume_from_artifact == '' }}
+        run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
+      - name: Train Transformer
+        run: |
+          RESUME_ARG=""
+          if [ -f resume/checkpoint.pt ]; then RESUME_ARG="--resume resume/checkpoint.pt"; fi
+          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "\${{ inputs.epochs }}" --batch-size "\${{ inputs.batch_size }}" --checkpoint checkpoint.pt $RESUME_ARG
+      - name: Export and validate ONNX
+        run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
+      - name: Upload trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: JellyAI-Sea-Transformer-BPE
+          path: |
+            jelly_sea.onnx
+            tokenizer.json
+            checkpoint.pt
+          if-no-files-found: error
