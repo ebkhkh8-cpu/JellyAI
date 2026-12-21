@@ -11,11 +11,21 @@ SPECIAL = ["<|pad|>", "<|unk|>", "<|user|>", "<|assistant|>", "<|end|>"]
 def read_dialogues(path):
     raw = Path(path).read_text(encoding="utf-8")
     pairs = re.findall(r"Пользователь:\s*(.*?)\nАссистент:\s*(.*?)(?=\nПользователь:|\Z)", raw, re.S)
-    rows = []
+    cleaned = []
     for q, a in pairs:
         q, a = " ".join(q.split()).strip(), a.strip()
         if q and a:
-            rows.append(f"<|user|> {q} <|end|>\n<|assistant|> {a} <|end|>")
+            cleaned.append((q, a))
+    rows = []
+    for i, (q, a) in enumerate(cleaned):
+        history = cleaned[max(0, i-3):i]
+        turns = []
+        for old_q, old_a in history:
+            turns.append(f"<|user|> {old_q} <|end|>")
+            turns.append(f"<|assistant|> {old_a} <|end|>")
+        turns.append(f"<|user|> {q} <|end|>")
+        turns.append(f"<|assistant|> {a} <|end|>")
+        rows.append("\\n".join(turns))
     if not rows:
         raise RuntimeError("No dialogue pairs found in training corpus")
     return rows
