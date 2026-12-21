@@ -111,7 +111,7 @@ public class JCodeActivity extends Activity {
     }
 
     private JSONArray loadExamples(){try{return new JSONArray(getSharedPreferences("jellycode_training",0).getString("examples","[]"));}catch(Exception e){return new JSONArray();}}
-    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode использует ту же локальную JellyAI Sea 1.0, что и основной чат. Это экспериментальная небольшая GRU-модель, а не отдельная специализированная модель для кода. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском.").setPositiveButton("ОК",null).show();}
+    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode использует ту же локальную JellyAI Sea 1.0, что и основной чат. Это общая локальная причинная Transformer-модель с BPE-токенизатором. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском.").setPositiveButton("ОК",null).show();}
 
     private void send(){
         if(prompt==null)return;
@@ -122,7 +122,7 @@ public class JCodeActivity extends Activity {
         String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal");
         addTerminalLine("system","Запускаю общую JellyAI Sea 1.0 · режим "+("deep".equals(level)?"глубокий":("fast".equals(level)?"быстрый":"обычный"))+"…");
         new Thread(()->{
-            JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
+            JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
             String answer=codeTask?generator.generateCode(q):generator.generate(q);
             String error=generator.getLastError();
             runOnUiThread(()->{
