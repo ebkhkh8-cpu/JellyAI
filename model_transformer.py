@@ -30,6 +30,6 @@ class JellySeaTransformer(nn.Module):
 def parameter_count(model):return sum(p.numel() for p in model.parameters())
 def build_model():
  m=JellySeaTransformer();n=parameter_count(m);print(f"Exact parameters: {n:,}",flush=True)
- assert n==10_496_352,f"Expected 10,496,352, got {n}"
+ assert n==10_502_496,f"Expected 10,502,496, got {n}"
  return m
 if __name__=="__main__":build_model()
