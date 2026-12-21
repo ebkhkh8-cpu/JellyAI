@@ -31,10 +31,11 @@ public final class JellySeaTransformerGenerator {
             File model=copyAsset("models/jelly_sea.onnx","jelly_sea.onnx");
             String tokenizerJson=readAsset("models/tokenizer.json");
             ByteLevelBpeTokenizer tokenizer=new ByteLevelBpeTokenizer(tokenizerJson);
-            String normalizedHistory=history==null?"":history.trim().replace("Пользователь:","<|user|>").replace("Ассистент:","<|assistant|>");
+            String normalizedHistory=history==null?"":history.trim().replace("Пользователь:","<|user|> ").replace("Ассистент:","<|assistant|> ");
+            normalizedHistory=normalizedHistory.replace("\n<|assistant|>"," <|end|>\n<|assistant|>").replace("\n<|user|>"," <|end|>\n<|user|>");
+            String userPrompt=(code?"Режим: программирование. Пиши полный, запускаемый код, указывай язык. Запрос: ":"")+prompt.trim();
             String prefix=(normalizedHistory.isEmpty()?"":normalizedHistory+" <|end|>\n")+
-                (code?"Режим: программирование. Пиши полный, запускаемый код, указывай язык и не подменяй код описанием.\n":"")+
-                "<|user|> "+prompt.trim()+" <|end|>\n<|assistant|>";
+                "<|user|> "+userPrompt+" <|end|>\n<|assistant|>";
             int[] encoded=tokenizer.encode(prefix);
             if(encoded.length==0){lastError="Токенизатор не смог обработать запрос.";return null;}
             ArrayList<Integer> ids=new ArrayList<>();
