@@ -20,7 +20,7 @@ def encode_rows(path,tok):
 def make_batch(rows,batch,ctx,pad,device):
  x=torch.full((batch,ctx),pad,dtype=torch.long);y=torch.full((batch,ctx),-100,dtype=torch.long)
  for b in range(batch):
-  ids,mask=random.choice(rows);start=random.randint(0,max(0,len(ids)-ctx-1));chunk=ids[start:start+ctx+1];cm=mask[start:start+ctx+1];n=min(ctx,len(chunk)-1)
+  ids,mask=random.choice(rows);valid=[i for i in range(max(1,len(ids)-ctx),len(ids)-1) if any(mask[i+1:min(len(ids),i+ctx+1)+1])];start=random.choice(valid) if valid else 0;chunk=ids[start:start+ctx+1];cm=mask[start:start+ctx+1];n=min(ctx,len(chunk)-1)
   if n<1:continue
   x[b,:n]=torch.tensor(chunk[:n])
   for j in range(n):
@@ -44,7 +44,7 @@ def main():
  if a.resume and Path(a.resume).exists():
   ck=torch.load(a.resume,map_location=device,weights_only=False);model.load_state_dict(ck["model"]);opt.load_state_dict(ck["optimizer"])
   if "scheduler" in ck:sched.load_state_dict(ck["scheduler"])
-  start=int(ck.get("epoch",0));print("Resumed epoch",start,flush=True)
+  start=int(ck.get("epoch",0));sched.T_max=max(sched.T_max,sched.last_epoch+total);print("Resumed epoch",start,flush=True)
  for epoch in range(start,start+a.epochs):
   model.train();steps=max(1,math.ceil(len(rows)/a.batch_size))
   for step in range(steps):
