@@ -37,7 +37,7 @@ final class ByteLevelBpeTokenizer {
         JSONArray added=root.optJSONArray("added_tokens");
         if(added!=null)for(int i=0;i<added.length();i++){
             JSONObject a=added.getJSONObject(i);
-            if(a.optBoolean("special",false))special.put(a.getString("content"),a.getInt("id"));
+            if(a.optBoolean("special",false)){String content=a.getString("content");if(content.equals("<|pad|>")||content.equals("<|unk|>")||content.equals("<|user|>")||content.equals("<|assistant|>")||content.equals("<|end|>"))special.put(content,a.getInt("id"));}
         }
         buildByteAlphabet();
         Integer u=vocab.get("<|unk|>");unkId=u==null?0:u;
