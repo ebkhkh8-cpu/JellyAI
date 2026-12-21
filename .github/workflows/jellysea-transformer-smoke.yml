@@ -37,6 +37,8 @@ jobs:
         run: python prepare_dataset.py --skip-hf --output dataset.jsonl
       - name: Train tokenizer
         run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
+      - name: Unit-test model, assistant masks, and causal attention
+        run: python -m unittest -v test_transformer_pipeline.py
       - name: Verify architecture and train a tiny run
         run: |
           python model_transformer.py
