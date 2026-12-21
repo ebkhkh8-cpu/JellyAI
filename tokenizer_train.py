@@ -1,6 +1,6 @@
 import argparse,json
 from pathlib import Path
-from tokenizers import Tokenizer,models,trainers,pre_tokenizers,decoders,normalizers
+from tokenizers import Tokenizer,models,trainers,pre_tokenizers,decoders,normalizers,AddedToken
 SPECIAL=["<|pad|>","<|unk|>","<|user|>","<|assistant|>","<|end|>"]
 def train_tokenizer(texts,output,vocab_size=4096):
  t=Tokenizer(models.BPE(unk_token="<|unk|>"));t.normalizer=normalizers.NFKC()
@@ -12,6 +12,9 @@ def train_tokenizer(texts,output,vocab_size=4096):
   scaffold=[f"{a} {b} {c} {d}" for a in words for b in words for c in words[:12] for d in words[:4]]
   t=Tokenizer(models.BPE(unk_token="<|unk|>"));t.normalizer=normalizers.NFKC();t.pre_tokenizer=pre_tokenizers.ByteLevel(add_prefix_space=False);t.decoder=decoders.ByteLevel()
   t.train_from_iterator(list(texts)+scaffold,trainer=trainers.BpeTrainer(vocab_size=vocab_size,min_frequency=1,special_tokens=SPECIAL,initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
+ if t.get_vocab_size()<vocab_size:
+  missing=vocab_size-t.get_vocab_size()
+  t.add_tokens([AddedToken(f"<|unused_{i:04d}|>",special=True) for i in range(missing)])
  if t.get_vocab_size()!=vocab_size: raise RuntimeError(f"Expected vocab {vocab_size}, got {t.get_vocab_size()}")
  for token in SPECIAL:
   if t.token_to_id(token) is None: raise RuntimeError("Missing "+token)
