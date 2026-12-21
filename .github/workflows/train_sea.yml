@@ -1,4 +1,5 @@
 name: JellyAI Sea Transformer training and ONNX export
+# Reproducible CPU training with resumable checkpoints.
 
 on:
   push:
