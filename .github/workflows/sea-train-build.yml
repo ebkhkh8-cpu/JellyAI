@@ -16,7 +16,7 @@ jobs:
   train:
     name: Train shared Sea 1.0 model (10.5M parameters)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     outputs:
       params: ${{ steps.budget.outputs.params }}
     steps:
