@@ -1,5 +1,9 @@
 name: JellyAI Sea Transformer training and ONNX export
-# Reproducible CPU training with resumable checkpoints.\n\nconcurrency:\n  group: jellyai-sea-transformer-training\n  cancel-in-progress: true
+# Reproducible CPU training with resumable checkpoints.
+
+concurrency:
+  group: jellyai-sea-transformer-training
+  cancel-in-progress: true
 
 on:
   push:
@@ -12,7 +16,11 @@ on:
       - "train_transformer.py"
       - "model_transformer.py"
       - "export_onnx.py"
-      - "app/src/main/**"\n      - "app/build.gradle"\n      - "build.gradle"\n      - "settings.gradle"\n      - "gradle.properties"
+      - "app/src/main/**"
+      - "app/build.gradle"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
   workflow_dispatch:
     inputs:
       epochs:
