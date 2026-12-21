@@ -13,12 +13,12 @@ on:
       epochs:
         description: Training epochs per run
         required: true
-        default: "5"
+        default: "20"
         type: string
       batch_size:
         description: Batch size
         required: true
-        default: "16"
+        default: "8"
         type: string
       resume_from_artifact:
         description: Previous artifact name (blank means fresh training)
@@ -69,16 +69,40 @@ jobs:
         run: |
           RESUME_ARG=""
           if [ -f resume/checkpoint.pt ]; then RESUME_ARG="--resume resume/checkpoint.pt"; fi
-          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "${{ github.event.inputs.epochs || '5' }}" --batch-size "${{ github.event.inputs.batch_size || '16' }}" --checkpoint checkpoint.pt $RESUME_ARG
+          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "${{ github.event.inputs.epochs || '20' }}" --batch-size "${{ github.event.inputs.batch_size || '8' }}" --checkpoint checkpoint.pt $RESUME_ARG
       - name: Export and validate ONNX
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
-      - name: Upload trained model
+      - name: Prepare Android model assets
+        run: |
+          mkdir -p app/src/main/assets/models
+          cp jelly_sea.onnx app/src/main/assets/models/jelly_sea.onnx
+          cp tokenizer.json app/src/main/assets/models/tokenizer.json
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build JellyAI Sea APK
+        run: gradle --no-daemon assembleDebug
+      - name: Upload trained model and APK
         uses: actions/upload-artifact@v4
         with:
-          name: JellyAI-Sea-Transformer-BPE
+          name: JellyAI-Sea-Transformer-APK
           path: |
             jelly_sea.onnx
             tokenizer.json
             checkpoint.pt
             dataset.jsonl
+            app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
