@@ -63,4 +63,5 @@ jobs:
             jelly_sea.onnx
             tokenizer.json
             checkpoint.pt
+            dataset.jsonl
           if-no-files-found: error
