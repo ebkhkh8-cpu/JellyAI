@@ -58,7 +58,7 @@ jobs:
       - name: Prepare Russian dialogue dataset
         run: python prepare_dataset.py --output dataset.jsonl
       - name: Reuse tokenizer when resuming
-        if: ${{ inputs.resume_from_artifact != '' }}
+        if: ${{ github.event.inputs.resume_from_artifact != '' }}
         run: |
           test -f resume/tokenizer.json
           cp resume/tokenizer.json tokenizer.json
