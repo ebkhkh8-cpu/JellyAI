@@ -500,7 +500,7 @@ public class MainActivity extends Activity {
 
     private void appendGenerationLog(String entry){
         String previous=generationDetails==null?"":generationDetails;
-        String next=previous.isEmpty()?entry:previous+"\\n\\n"+entry;
+        String next=previous.isEmpty()?entry:previous+"\n\n"+entry;
         if(next.length()>12000)next=next.substring(next.length()-12000);
         generationDetails=next;
         getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,generationDetails).apply();
