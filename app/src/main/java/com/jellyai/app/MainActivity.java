@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private boolean searching=false;
     private String generationStatus="Анализирую запрос…";
     private String generationDetails="";
+    private static final String GENERATION_LOG_KEY="sea_generation_activity_log";
     private boolean showGenerationDetails=false;
     private boolean imageGenerating=false;
     private boolean videoGenerating=false;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
             settings.edit().putString("chat_model","dialog_beta").putBoolean("dialog_beta_migrated",true).apply();
         }
         loadChats();
+        generationDetails=getSharedPreferences("jelly_settings",0).getString(GENERATION_LOG_KEY,"");
         tts=new TextToSpeech(this,status->{if(status==TextToSpeech.SUCCESS){tts.setLanguage(new Locale("ru","RU"));ttsReady=true;selectPreferredRussianVoice();}});
         WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
         scheduleSync();
@@ -372,7 +374,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
-        if(imageAnalyzing||searching||imageGenerating||videoGenerating){
+        if(imageAnalyzing||searching||imageGenerating||videoGenerating||!generationDetails.isEmpty()){
             if(imageGenerating||videoGenerating){
                 LinearLayout wait=column();wait.setGravity(Gravity.CENTER);wait.setPadding(dp(14),dp(18),dp(14),dp(18));
                 wait.setBackground(shape(light?0xffdedbd5:0xff414449,18));
@@ -382,7 +384,7 @@ public class MainActivity extends Activity {
                 wait.setOnClickListener(v->showSnakeGame());
                 LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,dp(132));wp.setMargins(dp(4),dp(8),dp(4),dp(8));messageList.addView(wait,wp);
             }else{
-                String statusText=imageAnalyzing?"Анализирую изображение…":(generationStatus.isEmpty()?"Sea 1.0 работает…":generationStatus);
+                String statusText=imageAnalyzing?"Анализирую изображение…":(searching?(generationStatus.isEmpty()?"Sea 1.0 работает…":generationStatus):"Журнал действий Sea 1.0");
                 LinearLayout statusBox=column();statusBox.setPadding(dp(14),dp(9),dp(14),dp(9));
                 TextView status=text(statusText+"   "+(showGenerationDetails?"⌃":"⌄"),13,muted);status.setAlpha(0.92f);
                 statusBox.addView(status);
@@ -466,7 +468,7 @@ public class MainActivity extends Activity {
         }
 
         String conversationContext=buildConversationContext();
-        searching=true;generationStatus="Подготавливаю модель…";generationDetails="Получаю текущий запрос и последние сообщения этого чата. Это журнал действий генератора, а не скрытая цепочка мыслей.";showGenerationDetails=false;renderMessages();
+        searching=true;generationStatus="Подготавливаю модель…";appendGenerationLog("Новый запрос: "+q+"\nПолучаю последние сообщения чата. Это журнал действий, а не скрытая цепочка мыслей.");showGenerationDetails=true;renderMessages();
         new Thread(()->{
             JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
             String level=prefs.getString("reasoning_level","medium");
@@ -474,7 +476,7 @@ public class MainActivity extends Activity {
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
             boolean codeRequest=isCodeRequest(q);
             JellySeaTextGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
-                generationStatus=status;generationDetails=detail;renderMessages();
+                generationStatus=status;appendGenerationLog("• "+status+"\n"+detail);renderMessages();
             });
             String generated=codeRequest
                 ?generator.generateCode(q,conversationContext,progress)
@@ -486,13 +488,22 @@ public class MainActivity extends Activity {
             final String finalGenerated=generated;
             final String finalDiagnostic=diagnostic;
             runOnUiThread(()->{
-                searching=false;generationStatus="";generationDetails="";showGenerationDetails=false;
+                searching=false;generationStatus="";appendGenerationLog(finalGenerated==null?"Завершено: генерация не удалась — "+finalDiagnostic:"Завершено: ответ сформирован.");showGenerationDetails=true;
                 String result=finalGenerated==null
                     ?"Sea 1.0 не смогла завершить генерацию. Причина: "+finalDiagnostic
                     :finalGenerated;
                 addMessage("assistant",result,null);
             });
         }).start();
+    }
+
+
+    private void appendGenerationLog(String entry){
+        String previous=generationDetails==null?"":generationDetails;
+        String next=previous.isEmpty()?entry:previous+"\\n\\n"+entry;
+        if(next.length()>12000)next=next.substring(next.length()-12000);
+        generationDetails=next;
+        getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,generationDetails).apply();
     }
 
     private String buildConversationContext(){
