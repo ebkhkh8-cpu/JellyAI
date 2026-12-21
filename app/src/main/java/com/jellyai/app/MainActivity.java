@@ -470,12 +470,12 @@ public class MainActivity extends Activity {
         String conversationContext=buildConversationContext();
         searching=true;generationStatus="Подготавливаю модель…";appendGenerationLog("Новый запрос: "+q+"\nПолучаю последние сообщения чата. Это журнал действий, а не скрытая цепочка мыслей.");showGenerationDetails=true;renderMessages();
         new Thread(()->{
-            JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
+            JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
             String level=prefs.getString("reasoning_level","medium");
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
             boolean codeRequest=isCodeRequest(q);
-            JellySeaTextGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
+            JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
                 generationStatus=status;appendGenerationLog("• "+status+"\n"+detail);renderMessages();
             });
             String generated=codeRequest
