@@ -33,7 +33,7 @@ public final class JellySeaTransformerGenerator {
             ByteLevelBpeTokenizer tokenizer=new ByteLevelBpeTokenizer(tokenizerJson);
             String normalizedHistory=history==null?"":history.trim().replace("Пользователь:","<|user|> ").replace("Ассистент:","<|assistant|> ");
             normalizedHistory=normalizedHistory.replace("\n<|assistant|>"," <|end|>\n<|assistant|>").replace("\n<|user|>"," <|end|>\n<|user|>");
-            String userPrompt=(code?"Режим: программирование. Пиши полный, запускаемый код, указывай язык. Запрос: ":"")+prompt.trim();
+            String userPrompt=(code?"Режим: обсуждение программирования. Ты компактная модель и пока не умеешь надёжно писать целые программы. Не выдумывай код; вежливо объясни ограничение и предложи обсудить идею. Запрос: ":"")+prompt.trim();
             String prefix=(normalizedHistory.isEmpty()?"":normalizedHistory+" <|end|>\n")+
                 "<|user|> "+userPrompt+" <|end|>\n<|assistant|>";
             int[] encoded=tokenizer.encode(prefix);
@@ -54,7 +54,7 @@ public final class JellySeaTransformerGenerator {
                     logits=(float[][][])result.get(0).getValue();
                 }
                 float[] nextLogits=logits[0][logits[0].length-1];
-                int next=sample(nextLogits,random,output);
+                int next=sample(nextLogits,random,ids,tokenizer);
                 if(next==tokenizer.endId())break;
                 output.add(next);ids.add(next);
                 if(ids.size()>MAX_CONTEXT)ids.remove(0);
@@ -68,12 +68,14 @@ public final class JellySeaTransformerGenerator {
         }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+(e.getMessage()==null?"ошибка модели":e.getMessage());return null;}
         finally{try{if(session!=null)session.close();}catch(Exception ignored){}try{if(options!=null)options.close();}catch(Exception ignored){}}
     }
-    private int sample(float[] logits,Random random,List<Integer> recent){
+    private int sample(float[] logits,Random random,List<Integer> recent,ByteLevelBpeTokenizer tokenizer){
         int k=8;int[] ix=new int[k];float[] val=new float[k];Arrays.fill(ix,-1);Arrays.fill(val,Float.NEGATIVE_INFINITY);
         for(int i=0;i<logits.length;i++){
-            float score=logits[i]/0.8f;
-            int repeat=0;for(int j=Math.max(0,recent.size()-16);j<recent.size();j++)if(recent.get(j)==i)repeat++;
-            if(repeat>1)score-=0.8f*(repeat-1);
+            float score=logits[i]/0.85f;
+            int repeat=0;
+            for(int j=Math.max(0,recent.size()-64);j<recent.size();j++)if(recent.get(j)==i)repeat++;
+            if(repeat>0)score=score>0?score/1.18f:score*1.18f;
+            if(i==tokenizer.padId()||i==tokenizer.userId()||i==tokenizer.assistantId())score=Float.NEGATIVE_INFINITY;
             for(int p=0;p<k;p++)if(score>val[p]){for(int z=k-1;z>p;z--){val[z]=val[z-1];ix[z]=ix[z-1];}val[p]=score;ix[p]=i;break;}
         }
         double max=val[0],sum=0;double[] weights=new double[k];
