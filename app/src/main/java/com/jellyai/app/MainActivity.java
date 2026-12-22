@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
     private String buildConversationContext(){
         JSONArray history=currentMessages();
         ArrayList<String> lines=new ArrayList<>();
-        for(int i=history.length()-2;i>=0&&lines.size()<4;i--){
+        for(int i=history.length()-2;i>=0&&lines.size()<8;i--){
             JSONObject item=history.optJSONObject(i);if(item==null)continue;
             String role=item.optString("role","");String body=item.optString("text","").trim();
             if(body.isEmpty()||(!"user".equals(role)&&!"assistant".equals(role)))continue;
