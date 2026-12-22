@@ -1,9 +1,4 @@
-name: JellyAI Sea Transformer training and ONNX export
-# Reproducible CPU training with resumable checkpoints.
-
-concurrency:
-  group: jellyai-sea-transformer-training
-  cancel-in-progress: true
+name: JellyAI Sea — Transformer → training → APK
 
 on:
   push:
@@ -16,35 +11,62 @@ on:
       - "train_transformer.py"
       - "model_transformer.py"
       - "export_onnx.py"
-      - "app/src/main/**"
-      - "app/build.gradle"
+      - "app/**"
       - "build.gradle"
       - "settings.gradle"
       - "gradle.properties"
   workflow_dispatch:
     inputs:
       epochs:
-        description: Training epochs per run
+        description: "Количество эпох обучения"
         required: true
         default: "20"
         type: string
       batch_size:
-        description: Batch size
+        description: "Размер batch"
         required: true
         default: "8"
-        type: string
-      resume_from_artifact:
-        description: Previous artifact name (blank means fresh training)
-        required: false
-        default: ""
         type: string
 
 permissions:
   contents: read
   actions: read
 
+concurrency:
+  group: jellyai-sea-transformer-pipeline
+  cancel-in-progress: true
+
 jobs:
-  train-export:
+  transformer:
+    name: "1/3 · Подготовка Transformer и токенизатора"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sea-transformer-bpe-prototype
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tokenizer tools
+        run: python -m pip install --upgrade pip tokenizers==0.21.4 datasets==3.3.2
+      - name: Prepare dialogue and code dataset
+        run: python prepare_dataset.py --output dataset.jsonl
+      - name: Train BPE tokenizer
+        run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
+      - name: Upload prepared training data
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-prepared-data
+          path: |
+            dataset.jsonl
+            tokenizer.json
+          if-no-files-found: error
+          retention-days: 7
+
+  model:
+    name: "2/3 · Обучение нейросетевой модели"
+    needs: transformer
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -54,68 +76,78 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Download prepared data
+        uses: actions/download-artifact@v4
+        with:
+          name: sea-prepared-data
+          path: .
+      - name: Install CPU training and ONNX dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
-          python -m pip install 'tokenizers==0.21.4' 'datasets==3.3.2' zstandard jsonlines onnx onnxruntime
-      - name: Restore previous checkpoint artifact
-        if: ${{ github.event.inputs.resume_from_artifact != '' }}
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          workflow: train_sea.yml
-          name: ${{ github.event.inputs.resume_from_artifact }}
-          path: resume
-          search_artifacts: true
-          if_no_artifact_found: fail
-      - name: Prepare Russian dialogue dataset
-        run: python prepare_dataset.py --output dataset.jsonl
-      - name: Reuse tokenizer when resuming
-        if: ${{ github.event.inputs.resume_from_artifact != '' }}
+          python -m pip install onnx onnxruntime numpy tokenizers==0.21.4
+      - name: Train 10.5M Transformer
         run: |
-          test -f resume/tokenizer.json
-          cp resume/tokenizer.json tokenizer.json
-      - name: Train BPE tokenizer
-        if: ${{ github.event.inputs.resume_from_artifact == '' }}
-        run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
-      - name: Train Transformer
-        run: |
-          RESUME_ARG=""
-          if [ -f resume/checkpoint.pt ]; then RESUME_ARG="--resume resume/checkpoint.pt"; fi
-          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "${{ github.event.inputs.epochs || '20' }}" --batch-size "${{ github.event.inputs.batch_size || '8' }}" --checkpoint checkpoint.pt $RESUME_ARG
-      - name: Export and validate ONNX
+          EPOCHS="${{ github.event.inputs.epochs || '20' }}"
+          BATCH="${{ github.event.inputs.batch_size || '8' }}"
+          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "$EPOCHS" --batch-size "$BATCH" --checkpoint checkpoint.pt
+      - name: Export ONNX and validate inference
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
-      - name: Prepare Android model assets
-        run: |
-          mkdir -p app/src/main/assets/models
-          cp jelly_sea.onnx app/src/main/assets/models/jelly_sea.onnx
-          cp tokenizer.json app/src/main/assets/models/tokenizer.json
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Install Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build JellyAI Sea APK
-        run: gradle --no-daemon assembleDebug
-      - name: Upload trained model and APK
+      - name: Upload trained model
         uses: actions/upload-artifact@v4
         with:
-          name: JellyAI-Sea-Transformer-APK
+          name: sea-trained-model
           path: |
             jelly_sea.onnx
             tokenizer.json
             checkpoint.pt
             dataset.jsonl
-            app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
+
+  build:
+    name: "3/3 · Сборка Android APK"
+    needs: model
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sea-transformer-bpe-prototype
+      - uses: actions/download-artifact@v4
+        with:
+          name: sea-trained-model
+          path: trained
+      - name: Install model assets into Android app
+        run: |
+          mkdir -p app/src/main/assets/models
+          cp trained/jelly_sea.onnx app/src/main/assets/models/jelly_sea.onnx
+          cp trained/tokenizer.json app/src/main/assets/models/tokenizer.json
+          test -s app/src/main/assets/models/jelly_sea.onnx
+          test -s app/src/main/assets/models/tokenizer.json
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JellyAI-Sea-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
