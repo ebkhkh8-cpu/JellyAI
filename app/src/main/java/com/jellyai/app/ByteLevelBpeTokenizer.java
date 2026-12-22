@@ -103,4 +103,7 @@ final class ByteLevelBpeTokenizer {
     }
 
     int endId(){Integer id=special.get("<|end|>");return id==null?4:id;}
+    int padId(){Integer id=special.get("<|pad|>");return id==null?0:id;}
+    int userId(){Integer id=special.get("<|user|>");return id==null?2:id;}
+    int assistantId(){Integer id=special.get("<|assistant|>");return id==null?3:id;}
 }
