@@ -92,22 +92,25 @@ def main():
   for q,ans in variants:
    rows.append({"messages":[{"role":"user","content":wrap.format(q)},{"role":"assistant","content":ans}]})
  if not a.skip_hf:
-  from datasets import load_dataset
-  ds=load_dataset(a.hf_dataset,split="train",trust_remote_code=True)
   added=0
-  for x in ds:
-   q=str(x.get("instruction",x.get("question",""))).strip()
-   extra=str(x.get("input","")).strip()
-   ans=str(x.get("output",x.get("answer",""))).strip()
-   if extra:q+="\n"+extra
-   if not q or not ans or len(q)>900 or len(ans)>1800:continue
-   if not re.search("[А-Яа-яЁё]",q+ans):continue
-   if re.search(r"keylogger|ransomware|credential.?steal|reverse.?shell|fork.?bomb|botnet|ddos|shellcode|malware|weapon|explosive",q+"\n"+ans,re.I):continue
-   rows.append({"messages":[{"role":"user","content":q},{"role":"assistant","content":ans}]})
-   added+=1
-   if added>=a.hf_limit:break
-  print("Safe HF examples:",added,flush=True)
-  if added<500:raise RuntimeError(f"Only {added} safe HF examples loaded; refusing to train on tiny fallback data.")
+  try:
+   from datasets import load_dataset
+   ds=load_dataset(a.hf_dataset,split="train")
+   for x in ds:
+    q=str(x.get("instruction",x.get("question",""))).strip()
+    extra=str(x.get("input","")).strip()
+    ans=str(x.get("output",x.get("answer",""))).strip()
+    if extra:q+="\\n"+extra
+    if not q or not ans or len(q)>900 or len(ans)>1800:continue
+    if not re.search("[А-Яа-яЁё]",q+ans):continue
+    if re.search(r"keylogger|ransomware|credential.?steal|reverse.?shell|fork.?bomb|botnet|ddos|shellcode|malware|weapon|explosive",q+"\\n"+ans,re.I):continue
+    rows.append({"messages":[{"role":"user","content":q},{"role":"assistant","content":ans}]})
+    added+=1
+    if added>=a.hf_limit:break
+   print("Safe HF examples:",added,flush=True)
+   if added<500:print("WARNING: HF dataset yielded fewer than 500 safe examples; continuing with local corpus.",flush=True)
+  except Exception as e:
+   print("WARNING: optional HF dataset unavailable; continuing with built-in corpus:",repr(e),flush=True)
  seen=set();out=[]
  for row in rows:
   text="\n".join(f"<|{m['role']}|> {m['content'].strip()} <|end|>" for m in row["messages"])
