@@ -27,6 +27,11 @@ on:
         required: true
         default: "8"
         type: string
+      resume_from_artifact:
+        description: "ID предыдущего GitHub Actions run для продолжения обучения (пусто = с нуля)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -50,9 +55,25 @@ jobs:
           python-version: "3.11"
       - name: Install tokenizer tools
         run: python -m pip install --upgrade pip tokenizers==0.21.4 datasets==3.3.2
-      - name: Prepare dialogue and code dataset
-        run: python prepare_dataset.py --output dataset.jsonl
-      - name: Train BPE tokenizer
+      - name: Prepare Russian dialogue dataset
+        run: python prepare_dataset.py --output dataset.jsonl --hf-limit 4000
+      - name: Download previous checkpoint and tokenizer when resuming
+        if: ${{ github.event.inputs.resume_from_artifact != '' }}
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: ${{ github.event.inputs.resume_from_artifact }}
+          name: sea-trained-model
+          path: resume-artifact
+          if_no_artifact_found: fail
+      - name: Reuse tokenizer from previous checkpoint
+        if: ${{ github.event.inputs.resume_from_artifact != '' }}
+        run: |
+          test -s resume-artifact/tokenizer.json
+          test -s resume-artifact/checkpoint.pt
+          cp resume-artifact/tokenizer.json tokenizer.json
+      - name: Train BPE tokenizer for a fresh model
+        if: ${{ github.event.inputs.resume_from_artifact == '' }}
         run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
       - name: Upload prepared training data
         uses: actions/upload-artifact@v4
@@ -90,7 +111,12 @@ jobs:
         run: |
           EPOCHS="${{ github.event.inputs.epochs || '20' }}"
           BATCH="${{ github.event.inputs.batch_size || '8' }}"
-          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "$EPOCHS" --batch-size "$BATCH" --checkpoint checkpoint.pt
+          RESUME_ARGS=()
+          if [ -n "${{ github.event.inputs.resume_from_artifact }}" ]; then
+            cp resume-artifact/checkpoint.pt checkpoint.pt
+            RESUME_ARGS=(--resume checkpoint.pt)
+          fi
+          python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "$EPOCHS" --batch-size "$BATCH" --checkpoint checkpoint.pt "${RESUME_ARGS[@]}"
       - name: Export ONNX and validate inference
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
       - name: Upload trained model
