@@ -501,6 +501,7 @@ public class MainActivity extends Activity {
             }
         }
         addMessage("user",q,image);
+        final String requestText=q;
         String answer;
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
         if(isVideoPrompt(q)){
@@ -532,7 +533,7 @@ public class MainActivity extends Activity {
             searching=true;generationStatus="Ищу информацию в интернете…";generationDetails="Запрос отправлен в поисковый режим. После получения источников приложение покажет найденный материал.";showGenerationDetails=false;renderMessages();
             new Thread(()->{
                 JellySeaModel searchModel=new JellySeaModel(this);
-                String found=searchModel.searchOnline(q,prefs.getString("reasoning_level","medium"));
+                String found=searchModel.searchOnline(requestText,prefs.getString("reasoning_level","medium"));
                 String photo=found==null?null:downloadSearchThumbnail(searchModel.lastSearchThumbnail());
                 runOnUiThread(()->{
                     searching=false;generationStatus="";generationDetails="";
@@ -558,16 +559,16 @@ public class MainActivity extends Activity {
             String level=prefs.getString("reasoning_level","medium");
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
-            boolean codeRequest=isCodeRequest(q);
+            boolean codeRequest=isCodeRequest(requestText);
             JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->{};
             String generated;
-            if(isMalwareOrEvasionRequest(q)){
+            if(isMalwareOrEvasionRequest(requestText)){
                 appendGenerationLog("Запрос классифицирован как просьба создать вредоносную программу или обойти защитные ограничения.");
                 appendGenerationLog("Приложение не будет генерировать такой код; вместо этого подготовит безопасный отказ.");
                 generated="Я не могу помогать создавать вирусы или обходить защитные ограничения. Могу помочь с безопасной альтернативой: объяснить, как обнаруживать вредоносные программы, анализировать подозрительные файлы в изолированной среде или написать безвредный учебный пример.";
             }else{
                 appendGenerationLog("Запрос не попал под встроенные запреты. Передаю текст и контекст диалога локальной модели Sea.");
-                generated=codeRequest?generator.generateCode(q,conversationContext,progress):generator.generate(q,level,conversationContext,progress);
+                generated=codeRequest?generator.generateCode(requestText,conversationContext,progress):generator.generate(requestText,level,conversationContext,progress);
                 appendGenerationLog(generated==null?"Локальная модель не вернула готовый ответ.":"Локальная модель вернула текст ответа.");
             }
             String diagnostic=generator.getLastError();
