@@ -108,7 +108,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install onnx onnxruntime numpy tokenizers==0.21.4
-      - name: Train 19.95M Transformer
+      - name: Train 19.51M Transformer
         run: |
           EPOCHS="${{ github.event.inputs.epochs || '20' }}"
           BATCH="${{ github.event.inputs.batch_size || '8' }}"
