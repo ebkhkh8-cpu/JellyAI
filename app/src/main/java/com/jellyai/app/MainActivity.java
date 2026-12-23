@@ -364,7 +364,7 @@ public class MainActivity extends Activity {
                 final int messageIndex=i;
                 boolean expanded=expandedReasoning.contains(messageIndex);
                 LinearLayout detailsBox=column();
-                TextView toggle=text("Этапы обработки  "+(expanded?"⌃":"⌄"),11,accent);
+                TextView toggle=text("Ход обработки  "+(expanded?"⌃":"⌄"),11,accent);
                 toggle.setPadding(dp(14),dp(2),dp(14),dp(5));
                 toggle.setOnClickListener(v->{
                     if(expandedReasoning.contains(messageIndex))expandedReasoning.remove(messageIndex);
@@ -561,7 +561,6 @@ public class MainActivity extends Activity {
             boolean codeRequest=isCodeRequest(q);
             JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
                 generationStatus=status;
-                if(detail!=null&&!detail.trim().isEmpty())appendGenerationLog(detail.trim());
             });
             String generated;
             if(isMalwareOrEvasionRequest(q)){
