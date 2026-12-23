@@ -83,10 +83,10 @@ def generate(model, tokenizer, history, device, max_new=80):
         f"<|{message['role']}|> {message['content']} <|end|>"
         for message in history
     ) + "\n<|assistant|>"
-    ids = tokenizer.encode(prompt).ids[-256:]
+    ids = tokenizer.encode(prompt).ids[-model.context_length:]
     end_id = tokenizer.token_to_id("<|end|>")
     for _ in range(max_new):
-        input_ids = torch.tensor([ids[-256:]], device=device)
+        input_ids = torch.tensor([ids[-model.context_length:]], device=device)
         logits = model(input_ids)[0, -1]
         next_id = int(torch.argmax(logits).item())
         ids.append(next_id)
@@ -152,7 +152,7 @@ def main():
                 stop = True
                 break
             inputs, labels = make_batch(
-                rows, args.batch_size, 256,
+                rows, args.batch_size, model.context_length,
                 tokenizer.token_to_id("<|pad|>"), device
             )
             optimizer.zero_grad(set_to_none=True)
@@ -163,7 +163,7 @@ def main():
             ):
                 logits = model(inputs)
                 loss = torch.nn.functional.cross_entropy(
-                    logits.reshape(-1, 4096),
+                    logits.reshape(-1, tokenizer.get_vocab_size()),
                     labels.reshape(-1),
                     ignore_index=-100
                 )
@@ -191,7 +191,7 @@ def main():
             "global_step": global_step,
             "parameters": parameter_count(model),
             "vocab_size": tokenizer.get_vocab_size(),
-            "context_length": 256,
+            "context_length": model.context_length,
         }, args.checkpoint)
         print("Checkpoint saved:", args.checkpoint, flush=True)
         if stop:
