@@ -82,6 +82,7 @@ jobs:
           path: |
             dataset.jsonl
             tokenizer.json
+            resume-artifact/checkpoint.pt
           if-no-files-found: error
           retention-days: 7
 
