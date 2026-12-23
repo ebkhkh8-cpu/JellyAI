@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
             outer.addView(preview);
         }
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-        View plus=iconButton("image",muted,40,()->pickImage());row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
+        View plus=iconButton("paperclip",muted,40,()->pickImage());row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
         composer=new EditText(this);composer.setTextColor(textColor);composer.setHintTextColor(muted);composer.setHint("Написать JellyAI…");
         composer.setTextSize(16);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
@@ -559,9 +559,7 @@ public class MainActivity extends Activity {
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
             boolean codeRequest=isCodeRequest(q);
-            JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
-                generationStatus=status;
-            });
+            JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->{};
             String generated;
             if(isMalwareOrEvasionRequest(q)){
                 appendGenerationLog("Запрос классифицирован как просьба создать вредоносную программу или обойти защитные ограничения.");
