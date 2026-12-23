@@ -40,7 +40,14 @@ final class ByteLevelBpeTokenizer {
             if(a.optBoolean("special",false)){String content=a.getString("content");if(content.equals("<|pad|>")||content.equals("<|unk|>")||content.equals("<|user|>")||content.equals("<|assistant|>")||content.equals("<|end|>"))special.put(content,a.getInt("id"));}
         }
         buildByteAlphabet();
-        Integer u=vocab.get("<|unk|>");unkId=u==null?0:u;
+        for(int b=0;b<256;b++){
+            int cp=byteToCodepoint.get(b);
+            if(!vocab.containsKey(new String(Character.toChars(cp))))
+                throw new IllegalArgumentException("Tokenizer vocabulary is missing ByteLevel byte "+b);
+        }
+        for(int id=0;id<idToToken.length;id++)if(idToToken[id]==null)
+            throw new IllegalArgumentException("Tokenizer vocabulary has a missing token id "+id);
+        Integer u=vocab.get("<|unk|>");if(u==null)throw new IllegalArgumentException("Tokenizer is missing <|unk|>");unkId=u;
     }
 
     private void buildByteAlphabet(){
@@ -73,7 +80,7 @@ final class ByteLevelBpeTokenizer {
     }
 
     private void encodePlain(String text,List<Integer> out){
-        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+");
+        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",Pattern.UNICODE_CHARACTER_CLASS);
         Matcher matcher=pattern.matcher(text);
         while(matcher.find()){
             byte[] bytes=matcher.group().getBytes(StandardCharsets.UTF_8);
@@ -88,7 +95,7 @@ final class ByteLevelBpeTokenizer {
                 if(bestAt<0)break;
                 pieces.set(bestAt,pieces.get(bestAt)+pieces.get(bestAt+1));pieces.remove(bestAt+1);
             }
-            for(String piece:pieces){Integer id=vocab.get(piece);out.add(id==null?unkId:id);}
+            for(String piece:pieces){Integer id=vocab.get(piece);if(id==null)throw new IllegalStateException("ByteLevel token missing from vocabulary: "+piece);out.add(id);}
         }
     }
 
@@ -97,7 +104,7 @@ final class ByteLevelBpeTokenizer {
         for(int id:ids){
             if(id<0||id>=idToToken.length)continue;
             String token=idToToken[id];if(token==null||token.startsWith("<|"))continue;
-            token.codePoints().forEach(cp->{Integer b=codepointToByte.get(cp);if(b!=null)bytes.write(b);});
+            token.codePoints().forEach(cp->{Integer b=codepointToByte.get(cp);if(b==null)throw new IllegalStateException("Invalid ByteLevel code point U+"+Integer.toHexString(cp));bytes.write(b);});
         }
         return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
     }
