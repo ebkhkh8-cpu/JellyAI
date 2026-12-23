@@ -8,7 +8,7 @@ import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Offline 19.95M-parameter causal Transformer used by chat and JellyCode. */
+/** Offline 19.51M-parameter causal Transformer used by chat and JellyCode. */
 public final class JellySeaTransformerGenerator {
     public interface ProgressListener { void onProgress(String status,String detail); }
     private final Context context;
