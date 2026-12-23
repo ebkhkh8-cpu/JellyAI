@@ -102,6 +102,11 @@ final class ByteLevelBpeTokenizer {
         return new String(bytes.toByteArray(),StandardCharsets.UTF_8);
     }
 
+    boolean isNonTextToken(int id){
+        if(id<0||id>=idToToken.length)return true;
+        String token=idToToken[id];
+        return token==null||(token.startsWith("<|")&&!token.equals("<|end|>"));
+    }
     int endId(){Integer id=special.get("<|end|>");return id==null?4:id;}
     int padId(){Integer id=special.get("<|pad|>");return id==null?0:id;}
     int userId(){Integer id=special.get("<|user|>");return id==null?2:id;}
