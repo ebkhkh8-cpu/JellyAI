@@ -15,7 +15,10 @@ class Block(nn.Module):
  def __init__(self,d=256,h=8,ff=1772,ctx=256):
   super().__init__();self.ln1=nn.LayerNorm(d);self.attn=CausalSelfAttention(d,h,ctx);self.ln2=nn.LayerNorm(d)
   self.mlp=nn.Sequential(nn.Linear(d,ff),nn.GELU(),nn.Linear(ff,d))
- def forward(self,x):x=x+self.attn(self.ln1(x));return x+self.mlp(self.ln2(x))
+  self.residual_dropout=nn.Dropout(0.1)
+ def forward(self,x):
+  x=x+self.residual_dropout(self.attn(self.ln1(x)))
+  return x+self.residual_dropout(self.mlp(self.ln2(x)))
 class JellySeaTransformer(nn.Module):
  def __init__(self,vocab_size=4096,d_model=256,n_layers=8,n_heads=8,d_ff=1772,context_length=256):
   super().__init__();self.token_embedding=nn.Embedding(vocab_size,d_model);self.position_embedding=nn.Embedding(context_length,d_model)
