@@ -359,6 +359,30 @@ public class MainActivity extends Activity {
         for(int i=0;i<a.length();i++){
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
             boolean user="user".equals(m.optString("role"));
+            String savedDetails=m.optString("details","");
+            if(!user&&!savedDetails.isEmpty()){
+                final int messageIndex=i;
+                boolean expanded=expandedReasoning.contains(messageIndex);
+                LinearLayout detailsBox=column();
+                TextView toggle=text("Этапы обработки  "+(expanded?"⌃":"⌄"),11,accent);
+                toggle.setPadding(dp(14),dp(2),dp(14),dp(5));
+                toggle.setOnClickListener(v->{
+                    if(expandedReasoning.contains(messageIndex))expandedReasoning.remove(messageIndex);
+                    else expandedReasoning.add(messageIndex);
+                    renderMessages();
+                });
+                detailsBox.addView(toggle);
+                if(expanded){
+                    TextView detail=text(savedDetails,12,muted);
+                    detail.setPadding(dp(14),0,dp(14),dp(8));
+                    detail.setLineSpacing(dp(2),1f);
+                    detailsBox.addView(detail);
+                }
+                LinearLayout.LayoutParams detailsParams=new LinearLayout.LayoutParams(-1,-2);
+                detailsParams.setMargins(dp(4),0,dp(45),0);
+                messageList.addView(detailsBox,detailsParams);
+            }
+
             LinearLayout line=new LinearLayout(this);line.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
             LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:surface,20));
             String image=m.optString("image","");
@@ -377,29 +401,6 @@ public class MainActivity extends Activity {
             }
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
-            String savedDetails=m.optString("details","");
-            if(!user&&!savedDetails.isEmpty()){
-                final int messageIndex=i;
-                boolean expanded=expandedReasoning.contains(messageIndex);
-                LinearLayout detailsBox=column();
-                TextView toggle=text("Этапы работы  "+(expanded?"⌃":"⌄"),11,accent);
-                toggle.setPadding(dp(14),dp(2),dp(14),dp(5));
-                toggle.setOnClickListener(v->{
-                    if(expandedReasoning.contains(messageIndex))expandedReasoning.remove(messageIndex);
-                    else expandedReasoning.add(messageIndex);
-                    renderMessages();
-                });
-                detailsBox.addView(toggle);
-                if(expanded){
-                    TextView detail=text(savedDetails,12,muted);
-                    detail.setPadding(dp(14),0,dp(14),dp(8));
-                    detail.setLineSpacing(dp(2),1f);
-                    detailsBox.addView(detail);
-                }
-                LinearLayout.LayoutParams detailsParams=new LinearLayout.LayoutParams(-1,-2);
-                detailsParams.setMargins(dp(4),0,dp(45),dp(5));
-                messageList.addView(detailsBox,detailsParams);
-            }
         }
         if(imageAnalyzing||searching||imageGenerating||videoGenerating){
             if(imageGenerating||videoGenerating){
@@ -493,8 +494,6 @@ public class MainActivity extends Activity {
                 String fileText=readTextAttachment(textFile);
                 String fileLabel="\n\n[Прикреплённый файл: "+textName+"]\n[Содержимое файла]\n"+fileText;
                 q=q+fileLabel;
-                appendGenerationLog("Пользователь прикрепил текстовый файл: "+textName+".");
-                appendGenerationLog("Файл "+textName+" прочитан; текст передан обработчику запроса.");
             }catch(Exception fileError){
                 addMessage("user",q+"\n\n[Не удалось прочитать файл: "+textName+"]",null);
                 addMessage("assistant","Не удалось прочитать вложение: "+fileError.getMessage(),null);
@@ -546,7 +545,11 @@ public class MainActivity extends Activity {
 
         String conversationContext=buildConversationContext();
         searching=true;generationStatus="Подготавливаю ответ…";generationDetails="";getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,"").apply();expandedReasoning.clear();
-        appendGenerationLog("Получен текстовый запрос пользователя.");
+        appendGenerationLog("Получен запрос пользователя.");
+        if(textFile!=null){
+            appendGenerationLog("Пользователь прикрепил текстовый файл: "+textName+".");
+            appendGenerationLog("Файл "+textName+" прочитан; его текст передан обработчику запроса.");
+        }
         if(image!=null)appendGenerationLog("К сообщению прикреплено изображение; приложение передаст его модулю распознавания.");
         appendGenerationLog("Проверяю категорию запроса перед запуском локальной модели.");
         showGenerationDetails=false;renderMessages();
