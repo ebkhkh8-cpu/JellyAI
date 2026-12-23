@@ -48,6 +48,27 @@ final class ByteLevelBpeTokenizer {
         for(int id=0;id<idToToken.length;id++)if(idToToken[id]==null)
             throw new IllegalArgumentException("Tokenizer vocabulary has a missing token id "+id);
         Integer u=vocab.get("<|unk|>");if(u==null)throw new IllegalArgumentException("Tokenizer is missing <|unk|>");unkId=u;
+        validateRoundTrips();
+    }
+
+    private void validateRoundTrips(){
+        String[] samples={
+            "Пожалуйста, объясни, почему текст не должен менять порядок букв.",
+            "Съешь ещё этих мягких французских булок, да выпей чаю.",
+            "Привет, JellyAI! 123 — тест 🙂",
+            "Первая строка\\nВторая строка — русский и English."
+        };
+        for(String sample:samples){
+            String expected=Normalizer.normalize(sample,Normalizer.Form.NFKC);
+            String actual=decode(toList(encode(sample)));
+            if(!expected.equals(actual))
+                throw new IllegalArgumentException("ByteLevel tokenizer round-trip mismatch: "+sample);
+        }
+    }
+    private List<Integer> toList(int[] ids){
+        ArrayList<Integer> result=new ArrayList<>(ids.length);
+        for(int id:ids)result.add(id);
+        return result;
     }
 
     private void buildByteAlphabet(){
