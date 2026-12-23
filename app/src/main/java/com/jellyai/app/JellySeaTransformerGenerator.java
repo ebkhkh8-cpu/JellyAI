@@ -8,12 +8,12 @@ import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Offline 10.5M-parameter causal Transformer used by chat and JellyCode. */
+/** Offline 19.95M-parameter causal Transformer used by chat and JellyCode. */
 public final class JellySeaTransformerGenerator {
     public interface ProgressListener { void onProgress(String status,String detail); }
     private final Context context;
     private volatile String lastError="Генерация ещё не запускалась.";
-    private static final int MAX_CONTEXT=256, MAX_NEW=320;
+    private static final int MAX_CONTEXT=512, MAX_NEW=384;
     public JellySeaTransformerGenerator(Context c){context=c.getApplicationContext();}
     public String getLastError(){return lastError;}
     public String generate(String prompt){return generate(prompt,"medium","",null);}
