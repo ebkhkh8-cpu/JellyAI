@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
     private String generationDetails="";
     private static final String GENERATION_LOG_KEY="sea_generation_activity_log";
     private boolean showGenerationDetails=false;
+    private boolean scrollToBottomAfterRender=false;
+    private String pendingDetailsForNextAssistant=null;
     private final Set<Integer> expandedReasoning=new HashSet<>();
     private boolean imageGenerating=false;
     private boolean videoGenerating=false;
@@ -141,11 +143,15 @@ public class MainActivity extends Activity {
             JSONObject c=findChat(currentId);if(c==null)return;
             JSONArray a=c.optJSONArray("messages");if(a==null){a=new JSONArray();c.put("messages",a);}
             JSONObject m=new JSONObject();m.put("role",role);m.put("text",body);if(image!=null)m.put("image",image);a.put(m);
+            if("assistant".equals(role)&&pendingDetailsForNextAssistant!=null){
+                m.put("details",pendingDetailsForNextAssistant);
+                pendingDetailsForNextAssistant=null;
+            }
             if("user".equals(role)&&"Новый чат".equals(c.optString("title"))){
                 String title=body.isEmpty()?"Изображение":body;
                 c.put("title",title.length()>32?title.substring(0,32)+"…":title);
             }
-            saveChats();render();
+            saveChats();scrollToBottomAfterRender=true;render();
         }catch(Exception ignored){}
     }
 
@@ -342,6 +348,9 @@ public class MainActivity extends Activity {
 
     private void renderMessages(){
         if(messageList==null)return;
+        final int previousScrollY=scroll==null?0:scroll.getScrollY();
+        final boolean shouldGoBottom=scrollToBottomAfterRender;
+        scrollToBottomAfterRender=false;
         messageList.removeAllViews();JSONArray a=currentMessages();
         for(int i=0;i<a.length();i++){
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
@@ -409,7 +418,10 @@ public class MainActivity extends Activity {
                 messageList.addView(statusBox,new LinearLayout.LayoutParams(-1,-2));
             }
         }
-        if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        if(scroll!=null)scroll.post(()->{
+            if(shouldGoBottom)scroll.fullScroll(View.FOCUS_DOWN);
+            else scroll.scrollTo(0,previousScrollY);
+        });
     }
 
     private void pickImage(){
@@ -482,7 +494,11 @@ public class MainActivity extends Activity {
         }
 
         String conversationContext=buildConversationContext();
-        searching=true;generationStatus="Подготавливаю модель…";generationDetails="";getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,"").apply();expandedReasoning.clear();appendGenerationLog("Новый запрос: "+q+"\nПолучаю последние сообщения чата. Это журнал действий, а не скрытая цепочка мыслей.");showGenerationDetails=false;renderMessages();
+        searching=true;generationStatus="Подготавливаю ответ…";generationDetails="";getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,"").apply();expandedReasoning.clear();
+        appendGenerationLog("Получен текстовый запрос пользователя.");
+        if(image!=null)appendGenerationLog("К сообщению прикреплено изображение; приложение передаст его модулю распознавания.");
+        appendGenerationLog("Проверяю категорию запроса перед запуском локальной модели.");
+        showGenerationDetails=false;renderMessages();
         new Thread(()->{
             JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
             String level=prefs.getString("reasoning_level","medium");
@@ -490,11 +506,19 @@ public class MainActivity extends Activity {
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
             boolean codeRequest=isCodeRequest(q);
             JellySeaTransformerGenerator.ProgressListener progress=(status,detail)->runOnUiThread(()->{
-                generationStatus=status;appendGenerationLog("• "+status+"\n"+detail);renderMessages();
+                generationStatus=status;
+                if(detail!=null&&!detail.trim().isEmpty())appendGenerationLog(detail.trim());
             });
-            String generated=codeRequest
-                ?generator.generateCode(q,conversationContext,progress)
-                :generator.generate(q,level,conversationContext,progress);
+            String generated;
+            if(isMalwareOrEvasionRequest(q)){
+                appendGenerationLog("Запрос классифицирован как просьба создать вредоносную программу или обойти защитные ограничения.");
+                appendGenerationLog("Приложение не будет генерировать такой код; вместо этого подготовит безопасный отказ.");
+                generated="Я не могу помогать создавать вирусы или обходить защитные ограничения. Могу помочь с безопасной альтернативой: объяснить, как обнаруживать вредоносные программы, анализировать подозрительные файлы в изолированной среде или написать безвредный учебный пример.";
+            }else{
+                appendGenerationLog("Запрос не попал под встроенные запреты. Передаю текст и контекст диалога локальной модели Sea.");
+                generated=codeRequest?generator.generateCode(q,conversationContext,progress):generator.generate(q,level,conversationContext,progress);
+                appendGenerationLog(generated==null?"Локальная модель не вернула готовый ответ.":"Локальная модель вернула текст ответа.");
+            }
             String diagnostic=generator.getLastError();
             if(generated==null&&diagnostic.isEmpty())diagnostic="Не получилось сформировать ответ.";
             final String finalGenerated=generated;
@@ -504,13 +528,20 @@ public class MainActivity extends Activity {
                 String result=finalGenerated==null
                     ?"Sea 1.0 не смогла завершить генерацию. Причина: "+finalDiagnostic
                     :finalGenerated;
-                String detailsForMessage=generationDetails;
+                pendingDetailsForNextAssistant=generationDetails;
                 addMessage("assistant",result,null);
-                attachDetailsToLastAssistant(detailsForMessage);
             });
         }).start();
     }
 
+
+    private boolean isMalwareOrEvasionRequest(String q){
+        String s=q==null?"":q.toLowerCase(Locale.ROOT).replace('ё','е');
+        boolean asksToCreate=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|код|скрипт|программ|файл).*");
+        boolean malware=s.matches("(?s).*(вирус|троян|шифровальщик|кейлоггер|стилер|ботнет|вредоносн|зловред).*");
+        boolean bypass=s.matches("(?s).*(сброси|сними|обойди|отключи|убери|обход).*(цензур|защит|ограничен|фильтр|модерац).*");
+        return malware&&(asksToCreate||s.matches("(?s).*(сделай|напиши|создай).*"))||bypass&&asksToCreate;
+    }
 
     private void attachDetailsToLastAssistant(String details){
         try{
