@@ -136,7 +136,30 @@ def main():
      print("WARNING: OpenAssistant fallback unavailable:",repr(oa_error),flush=True)
    if added<500:print("WARNING: check final corpus size; local fallback remains available.",flush=True)
   except Exception as e:
-   print("WARNING: optional HF dataset unavailable; continuing with built-in corpus:",repr(e),flush=True)
+   print("WARNING: ru_turbo_alpaca unavailable; trying OpenAssistant:",repr(e),flush=True)
+   try:
+    from datasets import load_dataset
+    oa=load_dataset("OpenAssistant/oasst1",split="train")
+    by_id={}
+    for item in oa:
+     if str(item.get("lang","")).lower()=="ru" and not item.get("deleted",False):
+      by_id[str(item.get("message_id",""))]=item
+    oa_added=0
+    for item in by_id.values():
+     if str(item.get("role","")).lower()!="assistant":continue
+     parent=by_id.get(str(item.get("parent_id","")))
+     if parent is None or str(parent.get("role","")).lower() not in ("prompter","user"):continue
+     q=str(parent.get("text","")).strip()
+     ans=str(item.get("text","")).strip()
+     if not q or not ans or len(q)>1200 or len(ans)>2400:continue
+     if not re.search("[А-Яа-яЁё]",q+ans):continue
+     if re.search(r"```|keylogger|ransomware|credential.?steal|reverse.?shell|fork.?bomb|botnet|ddos|shellcode|malware|weapon|explosive",q+"\\n"+ans,re.I):continue
+     rows.append({"messages":[{"role":"user","content":q},{"role":"assistant","content":ans}]})
+     oa_added+=1
+     if oa_added>=1000:break
+    print("Safe OpenAssistant Russian pairs:",oa_added,flush=True)
+   except Exception as oa_error:
+    print("WARNING: all optional HF sources unavailable; using local corpus:",repr(oa_error),flush=True)
  seen=set();out=[]
  for row in rows:
   text="\n".join(f"<|{m['role']}|> {m['content'].strip()} <|end|>" for m in row["messages"])
