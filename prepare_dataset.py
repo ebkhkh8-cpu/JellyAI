@@ -102,10 +102,10 @@ def main():
     q=str(x.get("instruction",x.get("question",""))).strip()
     extra=str(x.get("input","")).strip()
     ans=str(x.get("output",x.get("answer",""))).strip()
-    if extra:q+="\\n"+extra
+    if extra:q+="\n"+extra
     if not q or not ans or len(q)>900 or len(ans)>1800:continue
     if not re.search("[А-Яа-яЁё]",q+ans):continue
-    if re.search(r"```|def |import |<html>|SELECT |function |class |public static|const |var |#include|keylogger|ransomware|credential.?steal|reverse.?shell|fork.?bomb|botnet|ddos|shellcode|malware|weapon|explosive",q+"\\n"+ans,re.I):continue
+    if re.search(r"```|def |import |<html>|SELECT |function |class |public static|const |var |#include|keylogger|ransomware|credential.?steal|reverse.?shell|fork.?bomb|botnet|ddos|shellcode|malware|weapon|explosive",q+"\n"+ans,re.I):continue
     rows.append({"messages":[{"role":"user","content":q},{"role":"assistant","content":ans}]})
     added+=1
     if added>=a.hf_limit:break
