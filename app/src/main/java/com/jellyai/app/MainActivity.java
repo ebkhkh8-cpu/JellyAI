@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.graphics.Color;
@@ -53,6 +55,8 @@ public class MainActivity extends Activity {
     private LinearLayout composerBox;
     private TextView attachmentName;
     private Uri pendingImage;
+    private Uri pendingTextFile;
+    private String pendingTextName="";
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady=false;
@@ -265,10 +269,10 @@ public class MainActivity extends Activity {
 
     private LinearLayout buildComposer(){
         LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));GradientDrawable composerBg=shape(surface,27);composerBg.setStroke(dp(1),light?0xffded9d0:0xff414449);outer.setBackground(composerBg);
-        if(pendingImage!=null){
+        if(pendingImage!=null||pendingTextFile!=null){
             LinearLayout preview=new LinearLayout(this);preview.setGravity(Gravity.CENTER_VERTICAL);
-            TextView p=text("▧  Изображение прикреплено",13,accent);preview.addView(p,new LinearLayout.LayoutParams(0,-2,1));
-            TextView remove=text("✕",18,muted);remove.setOnClickListener(v->{pendingImage=null;render();});preview.addView(remove);
+            TextView p=text(pendingImage!=null?"▧  Изображение прикреплено":"📎  "+pendingTextName,13,accent);preview.addView(p,new LinearLayout.LayoutParams(0,-2,1));
+            TextView remove=text("✕",18,muted);remove.setOnClickListener(v->{pendingImage=null;pendingTextFile=null;pendingTextName="";render();});preview.addView(remove);
             outer.addView(preview);
         }
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
@@ -425,8 +429,37 @@ public class MainActivity extends Activity {
     }
 
     private void pickImage(){
-        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("image/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","text/plain"});
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(intent,PICK_IMAGE);
+    }
+
+    private String getDisplayName(Uri uri){
+        try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()){
+                int index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if(index>=0)return cursor.getString(index);
+            }
+        }catch(Exception ignored){}
+        return "attachment.txt";
+    }
+
+    private String readTextAttachment(Uri uri) throws IOException{
+        String mime=getContentResolver().getType(uri);
+        String name=getDisplayName(uri);
+        if(!"text/plain".equalsIgnoreCase(mime)&&!name.toLowerCase(Locale.ROOT).endsWith(".txt"))
+            throw new IOException("Поддерживаются только текстовые файлы .txt");
+        try(InputStream in=getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IOException("Не удалось открыть файл");
+            byte[] buffer=new byte[4096];int n;int total=0;
+            while((n=in.read(buffer))!=-1){
+                total+=n;if(total>64*1024)throw new IOException("Текстовый файл больше 64 КБ");
+                out.write(buffer,0,n);
+            }
+            return out.toString("UTF-8");
+        }
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
@@ -440,8 +473,11 @@ public class MainActivity extends Activity {
             installMod(data.getData());return;
         }
         if(requestCode==PICK_IMAGE&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
-            pendingImage=data.getData();
-            try{getContentResolver().takePersistableUriPermission(pendingImage,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+            Uri selected=data.getData();
+            try{getContentResolver().takePersistableUriPermission(selected,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+            String mime=getContentResolver().getType(selected);
+            if(mime!=null&&mime.startsWith("image/")){pendingImage=selected;pendingTextFile=null;pendingTextName="";}
+            else{pendingTextFile=selected;pendingImage=null;pendingTextName=getDisplayName(selected);}
             render();
         }
     }
@@ -449,8 +485,23 @@ public class MainActivity extends Activity {
     private void sendMessage(){
         if(composer==null)return;
         String q=composer.getText().toString().trim();String image=pendingImage==null?null:pendingImage.toString();
-        if(q.isEmpty()&&image==null)return;
-        pendingImage=null;addMessage("user",q,image);
+        Uri textFile=pendingTextFile;String textName=pendingTextName;
+        if(q.isEmpty()&&image==null&&textFile==null)return;
+        pendingImage=null;pendingTextFile=null;pendingTextName="";
+        if(textFile!=null){
+            try{
+                String fileText=readTextAttachment(textFile);
+                String fileLabel="\n\n[Прикреплённый файл: "+textName+"]\n[Содержимое файла]\n"+fileText;
+                q=q+fileLabel;
+                appendGenerationLog("Пользователь прикрепил текстовый файл: "+textName+".");
+                appendGenerationLog("Файл "+textName+" прочитан; текст передан обработчику запроса.");
+            }catch(Exception fileError){
+                addMessage("user",q+"\n\n[Не удалось прочитать файл: "+textName+"]",null);
+                addMessage("assistant","Не удалось прочитать вложение: "+fileError.getMessage(),null);
+                return;
+            }
+        }
+        addMessage("user",q,image);
         String answer;
         if(image!=null){imageAnalyzing=true;renderMessages();analyzeImage(Uri.parse(image));return;}
         if(isVideoPrompt(q)){
