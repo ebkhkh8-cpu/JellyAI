@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private String generationDetails="";
     private static final String GENERATION_LOG_KEY="sea_generation_activity_log";
     private boolean showGenerationDetails=false;
+    private final Set<Integer> expandedReasoning=new HashSet<>();
     private boolean imageGenerating=false;
     private boolean videoGenerating=false;
 
@@ -373,8 +374,31 @@ public class MainActivity extends Activity {
             }
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
+            String savedDetails=m.optString("details","");
+            if(!user&&!savedDetails.isEmpty()){
+                final int messageIndex=i;
+                boolean expanded=expandedReasoning.contains(messageIndex);
+                LinearLayout detailsBox=column();
+                TextView toggle=text("Этапы работы  "+(expanded?"⌃":"⌄"),11,accent);
+                toggle.setPadding(dp(14),dp(2),dp(14),dp(5));
+                toggle.setOnClickListener(v->{
+                    if(expandedReasoning.contains(messageIndex))expandedReasoning.remove(messageIndex);
+                    else expandedReasoning.add(messageIndex);
+                    renderMessages();
+                });
+                detailsBox.addView(toggle);
+                if(expanded){
+                    TextView detail=text(savedDetails,12,muted);
+                    detail.setPadding(dp(14),0,dp(14),dp(8));
+                    detail.setLineSpacing(dp(2),1f);
+                    detailsBox.addView(detail);
+                }
+                LinearLayout.LayoutParams detailsParams=new LinearLayout.LayoutParams(-1,-2);
+                detailsParams.setMargins(dp(4),0,dp(45),dp(5));
+                messageList.addView(detailsBox,detailsParams);
+            }
         }
-        if(imageAnalyzing||searching||imageGenerating||videoGenerating||!generationDetails.isEmpty()){
+        if(imageAnalyzing||searching||imageGenerating||videoGenerating){
             if(imageGenerating||videoGenerating){
                 LinearLayout wait=column();wait.setGravity(Gravity.CENTER);wait.setPadding(dp(14),dp(18),dp(14),dp(18));
                 wait.setBackground(shape(light?0xffdedbd5:0xff414449,18));
@@ -468,7 +492,7 @@ public class MainActivity extends Activity {
         }
 
         String conversationContext=buildConversationContext();
-        searching=true;generationStatus="Подготавливаю модель…";appendGenerationLog("Новый запрос: "+q+"\nПолучаю последние сообщения чата. Это журнал действий, а не скрытая цепочка мыслей.");showGenerationDetails=true;renderMessages();
+        searching=true;generationStatus="Подготавливаю модель…";generationDetails="";getSharedPreferences("jelly_settings",0).edit().putString(GENERATION_LOG_KEY,"").apply();expandedReasoning.clear();appendGenerationLog("Новый запрос: "+q+"\nПолучаю последние сообщения чата. Это журнал действий, а не скрытая цепочка мыслей.");showGenerationDetails=false;renderMessages();
         new Thread(()->{
             JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
             String level=prefs.getString("reasoning_level","medium");
@@ -486,15 +510,32 @@ public class MainActivity extends Activity {
             final String finalGenerated=generated;
             final String finalDiagnostic=diagnostic;
             runOnUiThread(()->{
-                searching=false;generationStatus="";appendGenerationLog(finalGenerated==null?"Завершено: генерация не удалась — "+finalDiagnostic:"Завершено: ответ сформирован.");showGenerationDetails=true;
+                searching=false;generationStatus="";appendGenerationLog(finalGenerated==null?"Завершено: генерация не удалась — "+finalDiagnostic:"Завершено: ответ сформирован.");showGenerationDetails=false;
                 String result=finalGenerated==null
                     ?"Sea 1.0 не смогла завершить генерацию. Причина: "+finalDiagnostic
                     :finalGenerated;
+                String detailsForMessage=generationDetails;
                 addMessage("assistant",result,null);
+                attachDetailsToLastAssistant(detailsForMessage);
             });
         }).start();
     }
 
+
+    private void attachDetailsToLastAssistant(String details){
+        try{
+            JSONArray messages=currentMessages();
+            for(int i=messages.length()-1;i>=0;i--){
+                JSONObject item=messages.optJSONObject(i);
+                if(item!=null&&"assistant".equals(item.optString("role"))){
+                    item.put("details",details==null?"":details);
+                    saveChats();
+                    renderMessages();
+                    return;
+                }
+            }
+        }catch(Exception ignored){}
+    }
 
     private void appendGenerationLog(String entry){
         String previous=generationDetails==null?"":generationDetails;
