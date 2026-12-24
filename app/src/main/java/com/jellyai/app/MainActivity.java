@@ -985,7 +985,7 @@ public class MainActivity extends Activity {
         row.setBackground(shape(surface,14));
         View icon;
         if("pipin".equals(glyph)){
-            ImageView penguin=new ImageView(this);penguin.setImageResource(R.drawable.pipin_pixel_penguin);penguin.setScaleType(ImageView.ScaleType.FIT_CENTER);penguin.setPadding(dp(2),dp(2),dp(2),dp(2));icon=penguin;
+            ImageView penguin=new ImageView(this);try{penguin.setImageDrawable(getPackageManager().getApplicationIcon("com.pipin.app"));}catch(Exception notInstalled){penguin.setImageResource(R.drawable.pipin_pixel_penguin);}penguin.setScaleType(ImageView.ScaleType.FIT_CENTER);penguin.setPadding(dp(2),dp(2),dp(2),dp(2));icon=penguin;
         }else icon=new IconView(glyph,accent);
         row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(38)));
         LinearLayout labels=column();TextView t=text(title,14,textColor);t.setTypeface(null,Typeface.BOLD);
