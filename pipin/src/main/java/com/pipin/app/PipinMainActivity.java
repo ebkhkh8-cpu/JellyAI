@@ -24,7 +24,7 @@ public final class PipinMainActivity extends Activity {
     private LinearLayout root, messages;
     private ScrollView scroll;
     private EditText composer;
-    private TextView agentSummary, clock, modelStatus;
+    private TextView agentSummary, agentLastStatus, clock, modelStatus;
     private AgentPool agents;
     private final ExecutorService chatExecutor=Executors.newSingleThreadExecutor();
     private final Handler handler=new Handler();
@@ -50,12 +50,13 @@ public final class PipinMainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         configuredAgents=getSharedPreferences("pipin_settings",0).getInt("agent_count",5);
+        history.append(getSharedPreferences("pipin_settings",0).getString("chat_history",""));
         showAgentNames=getSharedPreferences("pipin_settings",0).getBoolean("show_agent_names",true);
         model=new JellySeaTransformerGenerator(this);agents=new AgentPool(this);
         build();
         agents.setListener((q,r,c,f,last)->runOnUiThread(()->{
             if(agentSummary!=null)agentSummary.setText("Агенты  ·  "+r+" работают  ·  "+q+" в очереди  ·  "+c+" готово  ·  "+f+" ошибок");
-            if(modelStatus!=null)modelStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
+            if(agentLastStatus!=null)agentLastStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
         }));
         handler.post(clockTick);
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -91,6 +92,8 @@ public final class PipinMainActivity extends Activity {
         clock=text("--:--",12,MUTED);meta.addView(clock);info.addView(meta);
         agentSummary=text("Агенты · "+configuredAgents+" настроено · готов к работе",11,MUTED);
         LinearLayout.LayoutParams al=new LinearLayout.LayoutParams(-1,-2);al.topMargin=dp(5);info.addView(agentSummary,al);
+        agentLastStatus=text("Статус: готов к работе",10,MUTED);
+        LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(3);info.addView(agentLastStatus,sl);
         LinearLayout.LayoutParams il=new LinearLayout.LayoutParams(-1,-2);il.topMargin=dp(10);root.addView(info,il);
 
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
@@ -143,6 +146,7 @@ public final class PipinMainActivity extends Activity {
         if("user".equals(role))history.append("Пользователь: ").append(body.replace("\n"," ")).append('\n');
         else history.append("Ассистент: ").append(body.replace("\n"," ")).append('\n');
         if(history.length()>9000)history.delete(0,history.length()-7000);
+        getSharedPreferences("pipin_settings",0).edit().putString("chat_history",history.toString()).apply();
         renderMessages();
     }
 
@@ -152,8 +156,9 @@ public final class PipinMainActivity extends Activity {
         String previous=history.toString();append("user",q);
         composer.clearFocus();
         chatExecutor.execute(()->{
+            runOnUiThread(()->{if(modelStatus!=null)modelStatus.setText("Sea 1.0 · генерирует ответ…");if(agentLastStatus!=null)agentLastStatus.setText("Статус ИИ: обработка запроса");});
             String answer=codeMode?model.generateCode(q,previous,null):model.generate(q,"medium",previous,null);
-            runOnUiThread(()->append("assistant",answer==null?"Не удалось получить ответ модели: "+model.getLastError():answer));
+            runOnUiThread(()->{if(modelStatus!=null)modelStatus.setText("Sea 1.0 · локальная ONNX-модель");if(agentLastStatus!=null)agentLastStatus.setText(answer==null?"Статус ИИ: ошибка генерации":"Статус ИИ: ответ готов");append("assistant",answer==null?"Не удалось получить ответ модели: "+model.getLastError():answer);});
         });
     }
 
@@ -175,12 +180,12 @@ public final class PipinMainActivity extends Activity {
                 append("user",q);append("assistant","Настроено агентов: "+configuredAgents+". Для запуска: /agents run [задача]. Одновременно на телефоне выполняются максимум два задания, остальные ждут в очереди.");
                 return true;
             case "/status":
-                append("user",q);append("assistant","Модель: Sea 1.0, локальная ONNX. Агенты: "+configuredAgents+" в настройке. Параллельных задач: до 2 на телефоне. "+(model.getLastError().isEmpty()?"Последний запуск без ошибки.":"Последняя ошибка: "+model.getLastError()));return true;
+                append("user",q);String err=model.getLastError();boolean hasError=!err.isEmpty()&&!err.contains("ещё не запускалась");append("assistant","Модель: Sea 1.0, локальная ONNX. Агенты: "+configuredAgents+" в настройке. Параллельных задач: до 2 на телефоне. "+(hasError?"Последняя ошибка: "+err:"Модель готова к запуску."));return true;
             case "/model":append("user",q);append("assistant","Сейчас Pipin использует JellyAI Sea 1.0 (19,5 млн параметров) как общую экспериментальную модель. Отдельная обученная Pipione пока не подключена.");return true;
             case "/time":append("user",q);append("assistant",new SimpleDateFormat("HH:mm:ss, dd.MM.yyyy",Locale.getDefault()).format(new Date()));return true;
             case "/settings":append("user",q);showSettings();return true;
             case "/code":append("user",q);codeMode=!codeMode;renderMessages();append("assistant",codeMode?"Включён Pipin Code. Опиши, какой код нужен.":"Обычный режим чата.");return true;
-            case "/clear":history.setLength(0);messages.removeAllViews();append("assistant","Диалог очищен.");return true;
+            case "/clear":history.setLength(0);getSharedPreferences("pipin_settings",0).edit().remove("chat_history").apply();messages.removeAllViews();append("assistant","Диалог очищен.");return true;
             default:return false;
         }
     }
