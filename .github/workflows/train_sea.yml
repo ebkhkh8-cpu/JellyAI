@@ -32,6 +32,11 @@ on:
         required: false
         default: ""
         type: string
+      reuse_model_run_id:
+        description: "ID успешного run с готовой Sea-моделью для пересборки APK без повторного обучения"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -103,12 +108,31 @@ jobs:
         with:
           name: sea-prepared-data
           path: .
+      - name: Download completed Sea model for APK rebuild
+        if: ${{ github.event_name == 'push' || github.event.inputs.reuse_model_run_id != '' }}
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: ${{ github.event_name == 'push' && '51448520395' || github.event.inputs.reuse_model_run_id }}
+          name: sea-trained-model
+          path: reused-model
+          if_no_artifact_found: fail
+      - name: Reuse trained checkpoint and ONNX without retraining
+        if: ${{ github.event_name == 'push' || github.event.inputs.reuse_model_run_id != '' }}
+        run: |
+          test -s reused-model/jelly_sea.onnx
+          test -s reused-model/tokenizer.json
+          test -s reused-model/checkpoint.pt
+          cp reused-model/jelly_sea.onnx jelly_sea.onnx
+          cp reused-model/tokenizer.json tokenizer.json
+          cp reused-model/checkpoint.pt checkpoint.pt
       - name: Install CPU training and ONNX dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install onnx onnxruntime numpy tokenizers==0.21.4
       - name: Train 19.51M Transformer
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.reuse_model_run_id == '' }}
         run: |
           EPOCHS="${{ github.event.inputs.epochs || '20' }}"
           BATCH="${{ github.event.inputs.batch_size || '8' }}"
@@ -119,6 +143,7 @@ jobs:
           fi
           python train_transformer.py --dataset dataset.jsonl --tokenizer tokenizer.json --epochs "$EPOCHS" --batch-size "$BATCH" --checkpoint checkpoint.pt "${RESUME_ARGS[@]}"
       - name: Export ONNX and validate inference
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.reuse_model_run_id == '' }}
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer tokenizer.json --output jelly_sea.onnx
       - name: Upload trained model
         uses: actions/upload-artifact@v4
