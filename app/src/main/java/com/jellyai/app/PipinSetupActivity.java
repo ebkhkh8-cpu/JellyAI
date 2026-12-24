@@ -46,7 +46,7 @@ public class PipinSetupActivity extends Activity {
     }
     private void showWelcome(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setGravity(Gravity.CENTER);root.setPadding(dp(28),dp(28),dp(28),dp(28));root.setBackgroundColor(Color.WHITE);
-        Penguin logo=new Penguin();root.addView(logo,new LinearLayout.LayoutParams(dp(124),dp(124)));
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.pipin_pixel_penguin);logo.setBackground(shape(0xff17181b,20));logo.setClipToOutline(true);root.addView(logo,new LinearLayout.LayoutParams(dp(124),dp(124)));
         TextView title=label("Pipin",30,Color.BLACK);title.setTypeface(null,1);title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(12);root.addView(title,tp);
         TextView welcome=label("Welcome to Pipin!",19,Color.rgb(65,65,65));welcome.setGravity(Gravity.CENTER);
@@ -78,7 +78,7 @@ public class PipinSetupActivity extends Activity {
     }
     private void showDone(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setGravity(Gravity.CENTER);root.setPadding(dp(24),dp(24),dp(24),dp(24));root.setBackgroundColor(Color.WHITE);
-        Penguin logo=new Penguin();root.addView(logo,new LinearLayout.LayoutParams(dp(92),dp(92)));
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.pipin_pixel_penguin);logo.setBackground(shape(0xff17181b,18));logo.setClipToOutline(true);root.addView(logo,new LinearLayout.LayoutParams(dp(92),dp(92)));
         TextView done=label("Готово!",29,Color.BLACK);done.setTypeface(null,1);done.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(18);root.addView(done,p);
         TextView note=label("Выбери, как продолжить настройку Pipin.",14,0xff666666);note.setGravity(Gravity.CENTER);
