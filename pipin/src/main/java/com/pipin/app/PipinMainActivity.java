@@ -182,7 +182,7 @@ public final class PipinMainActivity extends Activity {
         String[] parts=q.trim().split("\\s+");String command=parts[0].toLowerCase(Locale.ROOT);
         switch(command){
             case "/help":
-                append("user",q);append("assistant","Команды Pipin:\\n/help — список команд\\n/agents — текущее число агентов\\n/agents 1..15 — изменить число агентов\\n/agents run [задача] — запустить агентов\\n/status — состояние модели и очереди\\n/model — используемая модель\\n/time — местное время\\n/settings — настройки Pipin\\n/code — переключить Pipin Code\\n/clear — очистить текущий диалог");
+                append("user",q);append("assistant","Commands:\\n/Help : show all commands\\n/Agents : Shows the current number of agents (can also be viewed in settings.)\\n/Agents 1-15 : Configures the number of agents (you can also configure the number in the settings)");
                 return true;
             case "/agents":
                 if(parts.length>1 && "run".equalsIgnoreCase(parts[1])){
