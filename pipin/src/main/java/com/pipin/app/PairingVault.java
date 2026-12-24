@@ -1,6 +1,8 @@
 package com.pipin.app;
 
 import android.content.Context;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
