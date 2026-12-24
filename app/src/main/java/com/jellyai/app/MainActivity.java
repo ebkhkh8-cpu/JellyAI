@@ -291,30 +291,22 @@ public class MainActivity extends Activity {
         searchQuick.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
         searchQuick.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
         quickModes.addView(searchQuick,new LinearLayout.LayoutParams(-2,dp(34)));
-        String[] effortLabels={"Слабый","Нормальный","Медиум","Сильный","УЛЬТРА","INF"};
-        String[] effortValues={"weak","normal","medium","strong","ultra","inf"};
-        boolean ultraReady=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER);
-        boolean infReady=SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING);
+        String[] effortLabels={"Слабый","Нормальный","Медиум","Сильный"};
+        String[] effortValues={"weak","normal","medium","strong"};
         LinearLayout effortPanel=column();effortPanel.setPadding(dp(3),dp(3),dp(3),0);
         LinearLayout effortHead=new LinearLayout(this);effortHead.setGravity(Gravity.CENTER_VERTICAL);
         TextView effortLabel=text("Усилия",12,muted);effortHead.addView(effortLabel,new LinearLayout.LayoutParams(0,-2,1));
         String savedEffort=getSharedPreferences("jelly_settings",0).getString("reasoning_level","medium");
         int effortIndex=2;for(int i=0;i<effortValues.length;i++)if(effortValues[i].equals(savedEffort))effortIndex=i;
-        if(effortIndex>=4&&((effortIndex==4&&!ultraReady)||(effortIndex==5&&!infReady)))effortIndex=3;
+        if(effortIndex>3)effortIndex=3;
         TextView effortValue=text(effortLabels[effortIndex],12,accent);effortValue.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         effortHead.addView(effortValue);effortPanel.addView(effortHead);
-        SeekBar effort=new SeekBar(this);effort.setMax(5);effort.setProgress(effortIndex);
+        SeekBar effort=new SeekBar(this);effort.setMax(3);effort.setProgress(effortIndex);
         if(Build.VERSION.SDK_INT>=21)effort.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
         effort.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
                 effortValue.setText(effortLabels[progress]);
-                if(fromUser&&(progress==4&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))){
-                    bar.setProgress(3);effortValue.setText("Сильный");Toast.makeText(MainActivity.this,"Сначала установи JellyUltraThing в разделе «Плагины».",Toast.LENGTH_LONG).show();showMods();return;
-                }
-                if(fromUser&&(progress==5&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))){
-                    bar.setProgress(3);effortValue.setText("Сильный");Toast.makeText(MainActivity.this,"Сначала установи InfThinking в разделе «Плагины».",Toast.LENGTH_LONG).show();showMods();return;
-                }
-                if(!fromUser||progress<4||((progress==4)&&SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))||((progress==5)&&SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING)))
+                if(!fromUser||progress<effortValues.length)
                     getSharedPreferences("jelly_settings",0).edit().putString("reasoning_level",effortValues[progress]).apply();
             }
             public void onStartTrackingTouch(SeekBar bar){}
@@ -322,7 +314,7 @@ public class MainActivity extends Activity {
         });
         effortPanel.addView(effort,new LinearLayout.LayoutParams(-1,dp(34)));
         LinearLayout effortTicks=new LinearLayout(this);effortTicks.setGravity(Gravity.CENTER);
-        for(int i=0;i<effortLabels.length;i++){TextView tick=text(i==4?"ULTRA":i==5?"INF":effortLabels[i],9,(i>=4&&((i==4&&!ultraReady)||(i==5&&!infReady)))?muted:muted);tick.setGravity(Gravity.CENTER);effortTicks.addView(tick,new LinearLayout.LayoutParams(0,-2,1));}
+        for(int i=0;i<effortLabels.length;i++){TextView tick=text(effortLabels[i],9,muted);tick.setGravity(Gravity.CENTER);effortTicks.addView(tick,new LinearLayout.LayoutParams(0,-2,1));}
         effortPanel.addView(effortTicks);outer.addView(effortPanel);
         outer.addView(quickModes);
         LinearLayout modelBar=new LinearLayout(this);
@@ -1284,8 +1276,6 @@ public class MainActivity extends Activity {
         ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta"));
         ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Sea 1.0"));
         ArrayList<String> details=new ArrayList<>(Arrays.asList("Основная локальная нейросеть JellyAI Sea 1.0 · 500 тыс. параметров."));
-        if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_ULTRA_PLANNER)){ids.add("ultra");names.add("JellyUltraThing");details.add("Плагин установлен · профиль расширенного планирования (экспериментальный)");}
-        if(SafeModManager.isCapabilityEnabled(this,SafeModManager.CAP_INF_THINKING)){ids.add("inf");names.add("InfThinking");details.add("Плагин установлен · профиль проверки и доработки (экспериментальный)");}
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
         if(!"dialog_beta".equals(current)){current="dialog_beta";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
         LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
