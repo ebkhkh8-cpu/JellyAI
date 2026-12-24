@@ -51,7 +51,7 @@ public final class PipinMainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(),true);
         themeMode=getSharedPreferences("pipin_settings",0).getString("theme","light");applyThemeColors();
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().getDecorView().setSystemUiVisibility("light".equals(themeMode)?(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR):0);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         getWindow().getDecorView().setFitsSystemWindows(true);
         configuredAgents=getSharedPreferences("pipin_settings",0).getInt("agent_count",5);
@@ -224,12 +224,14 @@ public final class PipinMainActivity extends Activity {
         CheckBox names=new CheckBox(this);names.setText("Показывать имена и роли агентов");names.setTextColor(INK);names.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));names.setChecked(showAgentNames);
         names.setOnCheckedChangeListener((b,v)->{showAgentNames=v;getSharedPreferences("pipin_settings",0).edit().putBoolean("show_agent_names",v).apply();});box.addView(names);
         TextView note=text("На телефоне максимум два задания выполняются одновременно; остальные задачи ждут в очереди. Это ограничение защищает память и не означает 15 одновременных моделей.",12,MUTED);note.setPadding(0,dp(8),0,0);box.addView(note);
+        String originalTheme=themeMode;
         AlertDialog dialog=new AlertDialog.Builder(this).setView(box).setPositiveButton("Готово",null).create();
         openChat.setOnClickListener(v->{codeMode=false;dialog.dismiss();renderMessages();});
         openCode.setOnClickListener(v->{codeMode=true;dialog.dismiss();renderMessages();});
         dialog.show();
         dialog.getWindow().setBackgroundDrawable(shape(CARD,22));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ACCENT);
+        dialog.setOnDismissListener(d->{if(!originalTheme.equals(themeMode))recreate();});
     }
 
     private void styleSettingsButton(Button button){button.setTextColor(INK);button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BG));button.setAllCaps(false);}
