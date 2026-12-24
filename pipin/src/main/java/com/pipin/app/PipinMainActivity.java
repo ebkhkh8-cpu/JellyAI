@@ -107,8 +107,8 @@ public final class PipinMainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         LinearLayout composerCard=new LinearLayout(this);composerCard.setGravity(Gravity.CENTER_VERTICAL);composerCard.setPadding(dp(10),dp(6),dp(7),dp(6));composerCard.setFocusable(false);composerCard.setFocusableInTouchMode(false);
-        GradientDrawable composerBg=shape(Color.WHITE,25);composerBg.setStroke(dp(1),0xffe6e6e9);composerCard.setBackground(composerBg);
-        composer=new EditText(this);composer.setTextColor(INK);composer.setHintTextColor(0xff96999f);composer.setHint("Сообщение Pipin…");
+        GradientDrawable composerBg=shape(CARD,25);composerBg.setStroke(dp(1),themeMode.equals("light")?0xffe6e6e9:0xff484b53);composerCard.setBackground(composerBg);
+        composer=new EditText(this);composer.setTextColor(INK);composer.setHintTextColor(MUTED);composer.setHint("Сообщение Pipin…");
         composer.setTextSize(15);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(4);
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){send();return true;}return false;});
@@ -131,7 +131,7 @@ public final class PipinMainActivity extends Activity {
         else{BG=0xfff7f7f8;CARD=Color.WHITE;INK=0xff202124;MUTED=0xff74777d;ACCENT=0xff6d55c7;}
     }
 
-    private TextView actionChip(String value){TextView t=text(value,17,INK);t.setGravity(Gravity.CENTER);t.setBackground(shape(Color.WHITE,15));return t;}
+    private TextView actionChip(String value){TextView t=text(value,17,INK);t.setGravity(Gravity.CENTER);t.setBackground(shape(CARD,15));return t;}
     private void renderMessages(){
         if(messages==null)return;
         messages.removeAllViews();
@@ -154,7 +154,7 @@ public final class PipinMainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);row.setGravity(user?Gravity.END:Gravity.START);
         TextView bubble=text(body,15,user?Color.WHITE:INK);bubble.setLineSpacing(dp(2),1f);bubble.setPadding(dp(14),dp(11),dp(14),dp(11));
         if(codeMode&&!user){bubble.setTypeface(Typeface.MONOSPACE);bubble.setTextColor(0xffe6e7ed);bubble.setBackground(shape(0xff17181d,19));}
-        else bubble.setBackground(shape(user?ACCENT:Color.WHITE,19));
+        else bubble.setBackground(shape(user?ACCENT:CARD,19));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.82f),-2);
         bp.topMargin=dp(5);bp.bottomMargin=dp(5);row.addView(bubble,bp);messages.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
