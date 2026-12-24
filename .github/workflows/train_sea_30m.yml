@@ -1,4 +1,4 @@
-name: JellyAI Sea 30M — checkpoint expansion and fine-tuning
+name: JellyAI Sea 30.5M — checkpoint expansion and fine-tuning
 
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   train-30m:
-    name: Expand 19.5M checkpoint → fine-tune 30M → ONNX
+    name: Expand 19.5M checkpoint → fine-tune 30.5M → ONNX
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -56,10 +56,10 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
           python -m pip install onnx onnxruntime numpy tokenizers==0.21.4
 
-      - name: Expand checkpoint without discarding learned weights
+      - name: Expand checkpoint and verify tensor transfer
         run: python migrate_checkpoint.py --source source/checkpoint.pt --output checkpoint.pt
 
-      - name: Fine-tune the expanded 30M model
+      - name: Fine-tune the expanded 30.5M model
         run: |
           python train_transformer.py \
             --dataset source/dataset.jsonl \
@@ -69,7 +69,7 @@ jobs:
             --resume checkpoint.pt \
             --checkpoint checkpoint.pt
 
-      - name: Export and validate the 30M ONNX model
+      - name: Export and validate the 30.5M ONNX model
         run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer source/tokenizer.json --output jelly_sea_30m.onnx
 
       - name: Write model metadata and verify parameter count
@@ -80,15 +80,15 @@ jobs:
           model = build_model()
           ckpt = torch.load("checkpoint.pt", map_location="cpu", weights_only=False)
           model.load_state_dict(ckpt["model"], strict=True)
-          assert parameter_count(model) == 30_003_200
+          assert parameter_count(model) == 30_497_792
           with open("model-30m-info.json", "w", encoding="utf-8") as f:
               json.dump({
-                  "name": "JellyAI Sea 1.0 30M",
+                  "name": "JellyAI Sea 1.0 30.5M",
                   "parameters": parameter_count(model),
                   "d_model": 448,
                   "layers": 12,
                   "heads": 8,
-                  "feed_forward": 1696,
+                  "feed_forward": 1742,
                   "context_length": 512,
                   "vocab_size": 4096,
                   "checkpoint_expanded_from": 19514880,
@@ -97,7 +97,7 @@ jobs:
           print("FINAL_PARAMETER_COUNT", parameter_count(model))
           PY
 
-      - name: Upload 30M checkpoint and ONNX model
+      - name: Upload 30.5M checkpoint and ONNX model
         uses: actions/upload-artifact@v4
         with:
           name: sea-30m-trained-model
