@@ -24,8 +24,8 @@ public class PipinSetupActivity extends Activity {
     private final String[] descriptions={
         "Pipin сможет работать вместе с JellyAI на этом телефоне. Для начала оставь JellyAI установленной и выбери режим «Подключить к JellyAI».",
         "Для связи с компьютером понадобится отдельный клиент Pipin для ПК и безопасное сопряжение устройств. Не вводи коды сопряжения на чужих устройствах.",
-        "Pipin 1 получит отдельную локальную модель Pipione 1.0. Цель проекта — около 20,5 млн обучаемых параметров с переносом совместимых весов Sea и дополнительным обучением.",
-        "Скажи «Брадков, позови» или нажми кнопку команды. Можно будет запросить до 15 агентов; экран покажет, сколько задач реально выполняется, ждёт, завершилось или завершилось с ошибкой. На телефоне лишние задачи будут вставать в очередь.",
+        "Сейчас Pipin использует общую локальную модель JellyAI Sea 1.0. Отдельная модель Pipione ещё не обучена и не подключена — приложение честно покажет это в статусе.",
+        "Настрой до 15 задач-агентов и запускай их командой /agents run. На телефоне одновременно выполняются максимум две задачи, остальные ждут в очереди, чтобы не перегружать память.",
         "Моды будут устанавливаться как пакеты Pipin с описанием запрашиваемых возможностей. Устанавливай только те, которым доверяешь.",
         "Можно будет менять тему, аватар и доступные команды. Системные файлы и настройки Android Pipin без разрешения менять не будет.",
         "Разрешения Android выдаются отдельно и только тобой. Поверх других приложений и фоновая работа необязательны; их можно включить позже в настройках."
@@ -51,7 +51,7 @@ public class PipinSetupActivity extends Activity {
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(12);root.addView(title,tp);
         TextView welcome=label("Welcome to Pipin!",19,Color.rgb(65,65,65));welcome.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.topMargin=dp(28);root.addView(welcome,wp);
-        TextView sub=label("Pipin 1 · отдельный помощник-компаньон.",14,Color.GRAY);sub.setGravity(Gravity.CENTER);
+        TextView sub=label("Pipin 1 · локальный помощник-компаньон.",14,Color.GRAY);sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(38);
@@ -62,7 +62,7 @@ public class PipinSetupActivity extends Activity {
     }
     private void showStep(){
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(24),dp(26),dp(24),dp(22));root.setBackgroundColor(Color.WHITE);
-        TextView brand=label("●  Pipin",17,Color.BLACK);brand.setTypeface(null,1);root.addView(brand);
+        TextView brand=label("●  Pipin",17,0xff6d55c7);brand.setTypeface(null,1);root.addView(brand);
         TextView counter=label("ШАГ "+(page+1)+" ИЗ "+titles.length,11,0xff888888);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(34);root.addView(counter,cp);
         TextView heading=label(titles[page],25,Color.BLACK);heading.setTypeface(null,1);
@@ -89,7 +89,7 @@ public class PipinSetupActivity extends Activity {
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(9);
         actions.addView(button("Настроить работу в фоне",0xffeeeeee,Color.DKGRAY,()->openBackground()),bp);
         LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(-1,-2);xp.topMargin=dp(9);
-        actions.addView(button("Pipin 1 · APK / EXE",0xffeeeeee,Color.DKGRAY,()->new AlertDialog.Builder(this).setTitle("Pipin для Android").setMessage("Pipin 1 пока готовится: отдельные APK и EXE, модель Pipione и настоящий пул до 15 агентов ещё не собраны. Эта кнопка пока не начинает загрузку. Когда сборки пройдут проверки, здесь появятся реальные ссылки на Android и Windows.").setPositiveButton("Понятно",null).show()),xp);
+        actions.addView(button("Скачать Pipin 1 · APK / EXE",0xffeee9fb,0xff6244b8,()->new AlertDialog.Builder(this).setTitle("Pipin 1 · готовые сборки").setMessage("APK для Android и EXE для Windows собраны. Открой GitHub Actions, выбери артефакт Pipin-1-APK или Pipin-Windows-EXE и скачай ZIP. Отдельная модель Pipione пока не готова; сейчас используется Sea 1.0.").setNegativeButton("Позже",null).setPositiveButton("Открыть сборки",(d,w)->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ebkhkh8-cpu/JellyAI/actions/runs/51488040277")));}catch(Exception ignored){}}).show()),xp);
         root.addView(actions,ap);
         LinearLayout.LayoutParams close=new LinearLayout.LayoutParams(-1,-2);close.topMargin=dp(12);
         root.addView(button("Закрыть",0xffeeeeee,Color.DKGRAY,()->finish()),close);
