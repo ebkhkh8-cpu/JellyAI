@@ -13,7 +13,7 @@ class DesktopWindow {
             JPanel top=new JPanel(new FlowLayout(FlowLayout.LEFT));top.setBackground(Color.BLACK);top.add(brand);
             JPanel bottom=new JPanel(new BorderLayout(8,8));bottom.add(input,BorderLayout.CENTER);bottom.add(send,BorderLayout.EAST);
             frame.add(top,BorderLayout.NORTH);frame.add(new JScrollPane(history),BorderLayout.CENTER);frame.add(bottom,BorderLayout.SOUTH);
-            Path root=Paths.get(System.getProperty("user.dir"));
+            Path root;try{root=Paths.get(DesktopWindow.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();}catch(Exception ex){root=Paths.get(System.getProperty("user.dir"));}
             DesktopModel model=new DesktopModel(root);
             Runnable submit=()->{String q=input.getText().trim();if(q.isEmpty())return;input.setText("");history.append("\nТы: "+q+"\n"+title+": генерирую локально…\n");
                 send.setEnabled(false);new SwingWorker<String,Void>(){protected String doInBackground()throws Exception{return model.generate(q);}protected void done(){send.setEnabled(true);try{history.append(title+": "+get()+"\n");}catch(Exception e){history.append("Ошибка: "+e.getMessage()+"\n");}}}.execute();};
