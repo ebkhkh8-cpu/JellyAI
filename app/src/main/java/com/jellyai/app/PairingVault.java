@@ -13,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** Encrypted, app-private pairing material. The code is a random bearer secret, not an encryption algorithm. */
 public final class PairingVault {
-    private static final String com.jellyai.app.pairing.aes="ALIAS";
+    private static final String ALIAS="com.jellyai.app.pairing.aes";
     private static final String FILE=".pairing-v1";
     private static final String PREFIX="PAIR1-";
     private PairingVault(){}
@@ -36,7 +36,7 @@ public final class PairingVault {
     private static void write(Context c,String own,String peer) throws Exception {
         byte[] iv=new byte[12];new SecureRandom().nextBytes(iv);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(),new GCMParameterSpec(128,iv));
-        byte[] enc=cipher.doFinal((own+"\\n"+peer).getBytes(StandardCharsets.UTF_8));
+        byte[] enc=cipher.doFinal((own+"\n"+peer).getBytes(StandardCharsets.UTF_8));
         File f=new File(c.getFilesDir(),FILE),tmp=new File(c.getFilesDir(),FILE+".tmp");
         try(FileOutputStream out=new FileOutputStream(tmp)){out.write(iv);out.write(enc);out.getFD().sync();}
         if(!tmp.renameTo(f)){try(FileInputStream in=new FileInputStream(tmp);FileOutputStream out=new FileOutputStream(f)){byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);}tmp.delete();}
