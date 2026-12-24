@@ -1054,7 +1054,7 @@ public class MainActivity extends Activity {
         try{own=PairingVault.ownCode(this);}catch(Exception e){new AlertDialog.Builder(this).setMessage("Защищённое хранилище недоступно: "+e.getMessage()).setPositiveButton("ОК",null).show();return;}
         String peer="не подключён";try{String p=PairingVault.peerCode(this);if(!p.isEmpty())peer=p;}catch(Exception ignored){}
         new AlertDialog.Builder(this).setTitle("Связь JellyAI ↔ Pipin")
-            .setMessage("Твой код JellyAI (скопируй и вставь в Pipin):\\n\\n"+own+"\\n\\nКод Pipin: "+peer+"\\n\\nКоды сохраняются в зашифрованном файле приватной папки приложения. Обмен кодами не отправляет данные на сервер и пока только сохраняет пару локально.")
+            .setMessage("Твой код JellyAI (скопируй и вставь в Pipin):\n\n"+own+"\n\nКод Pipin: "+peer+"\n\nКоды сохраняются в зашифрованном файле приватной папки приложения. Обмен кодами не отправляет данные на сервер и пока только сохраняет пару локально.")
             .setNeutralButton("Копировать код",(d,w)->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(android.content.ClipData.newPlainText("JellyAI pairing code",own));Toast.makeText(this,"Код JellyAI скопирован",Toast.LENGTH_SHORT).show();})
             .setNegativeButton("Добавить код Pipin",(d,w)->showAddPeer()).setPositiveButton("Закрыть",null).show();
     }
