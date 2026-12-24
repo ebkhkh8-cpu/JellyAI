@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
             case "settings":c.drawCircle(0,0,4,p);for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine((float)Math.cos(a)*6,(float)Math.sin(a)*6,(float)Math.cos(a)*9,(float)Math.sin(a)*9,p);}break;
             case "export":c.drawLine(0,7,0,-7,p);c.drawLine(-4,-3,0,-7,p);c.drawLine(4,-3,0,-7,p);c.drawLine(-8,5,-8,9,p);c.drawLine(-8,9,8,9,p);c.drawLine(8,9,8,5,p);break;
             case "import":c.drawLine(0,-7,0,7,p);c.drawLine(-4,3,0,7,p);c.drawLine(4,3,0,7,p);c.drawLine(-8,-5,-8,-9,p);c.drawLine(-8,-9,8,-9,p);c.drawLine(8,-9,8,-5,p);break;
-            case "code":c.drawLine(-8,-5,-2,0,p);c.drawLine(-2,0,-8,5,p);c.drawLine(8,-5,2,0,p);c.drawLine(2,0,8,5,p);c.drawLine(2,-8,-2,8,p);break;
+            case "pipin":p.setStyle(android.graphics.Paint.Style.FILL);c.drawRect(-7,-8,7,8,p);p.setColor(bg);c.drawRect(-4,-3,4,7,p);p.setColor(accent);c.drawRect(-4,-6,-2,-4,p);c.drawRect(2,-6,4,-4,p);c.drawRect(-2,1,2,3,p);p.setStyle(android.graphics.Paint.Style.STROKE);break;\n            case "code":c.drawLine(-8,-5,-2,0,p);c.drawLine(-2,0,-8,5,p);c.drawLine(8,-5,2,0,p);c.drawLine(2,0,8,5,p);c.drawLine(2,-8,-2,8,p);break;
             }c.restore();}
     }
 
@@ -725,7 +725,7 @@ public class MainActivity extends Activity {
         addMenuRow(actions,"plus","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
         addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
         addMenuRow(actions,"code","AiTeach — обучение","Статус локального обучения и управление запуском",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,AiTeachActivity.class));});
-        addMenuRow(actions,"code","Pipin — помощник-компаньон","Настройка, подключение к JellyAI и разрешения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,PipinSetupActivity.class));});
+        addMenuRow(actions,"pipin","Pipin — помощник-компаньон","Настройка, подключение к JellyAI и разрешения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,PipinSetupActivity.class));});
         addMenuRow(actions,"code","JellyCode — помощник программиста","Локальные заготовки кода и сбор примеров для обучения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,JCodeActivity.class));});
         addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
         addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
@@ -1044,6 +1044,25 @@ public class MainActivity extends Activity {
         try{for(android.speech.tts.Voice v:tts.getVoices())if("ru".equals(v.getLocale().getLanguage())&&!saved.isEmpty()&&saved.equals(v.getName())){tts.setVoice(v);return;}
         for(android.speech.tts.Voice v:tts.getVoices()){String n=v.getName().toLowerCase(Locale.ROOT);if("ru".equals(v.getLocale().getLanguage())&&(n.contains("male")||n.contains("man")||n.contains("муж"))){tts.setVoice(v);return;}}}catch(Exception ignored){}
     }
+
+    private void showPairing(){
+        String own;
+        try{own=PairingVault.ownCode(this);}catch(Exception e){new AlertDialog.Builder(this).setMessage("Защищённое хранилище недоступно: "+e.getMessage()).setPositiveButton("ОК",null).show();return;}
+        String peer="не подключён";try{String p=PairingVault.peerCode(this);if(!p.isEmpty())peer=p;}catch(Exception ignored){}
+        new AlertDialog.Builder(this).setTitle("Связь JellyAI ↔ Pipin")
+            .setMessage("Твой код JellyAI (скопируй и вставь в Pipin):\\n\\n"+own+"\\n\\nКод Pipin: "+peer+"\\n\\nКоды сохраняются в зашифрованном файле приватной папки приложения. Обмен кодами не отправляет данные на сервер и пока только сохраняет пару локально.")
+            .setNeutralButton("Копировать код",(d,w)->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(android.content.ClipData.newPlainText("JellyAI pairing code",own));Toast.makeText(this,"Код JellyAI скопирован",Toast.LENGTH_SHORT).show();})
+            .setNegativeButton("Добавить код Pipin",(d,w)->showAddPeer()).setPositiveButton("Закрыть",null).show();
+    }
+    private void showAddPeer(){
+        EditText input=new EditText(this);input.setSingleLine(false);input.setHint("PAIR1-…");input.setTextSize(14);
+        new AlertDialog.Builder(this).setTitle("Добавить код Pipin").setMessage("Вставь код, который скопировал в Pipin.")
+            .setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
+                try{PairingVault.addPeer(this,input.getText().toString());Toast.makeText(this,"Код Pipin сохранён в защищённом хранилище",Toast.LENGTH_LONG).show();}
+                catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+
     private void showSettings(){
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
         LinearLayout page=column();page.setBackgroundColor(bg);
