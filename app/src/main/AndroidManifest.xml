@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <application android:icon="@drawable/jellyfish_icon" android:roundIcon="@drawable/jellyfish_icon" android:theme="@android:style/Theme.Material.NoActionBar" android:label="JellyAI Sea 1.0" android:usesCleartextTraffic="false">
         <activity android:name=".JCodeActivity" android:exported="false" />
         <activity android:name=".PipinSetupActivity" android:exported="false" />
