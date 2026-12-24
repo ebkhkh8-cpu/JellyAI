@@ -1060,8 +1060,7 @@ public class MainActivity extends Activity {
     }
     private void showAddPeer(){
         EditText input=new EditText(this);input.setSingleLine(false);input.setHint("PAIR1-…");input.setTextSize(14);
-        new AlertDialog.Builder(this).setTitle("Добавить код Pipin").setMessage("Вставь код, который скопировал в Pipin.")
-            .setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle("Добавить код Pipin").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
                 try{PairingVault.addPeer(this,input.getText().toString());Toast.makeText(this,"Код Pipin сохранён в защищённом хранилище",Toast.LENGTH_LONG).show();}
                 catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
             }).show();
