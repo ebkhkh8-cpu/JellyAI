@@ -29,7 +29,8 @@ public final class AiTeachActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         boolean light="light".equals(getSharedPreferences("jelly_settings",0).getString("background_mode","dark"));
-        int bg=light?0xfff8f7f5:0xff171719, panelColor=light?0xffe6e5e3:0xff303036, ink=light?0xff242326:0xfff0eff4, muted=light?0xff747177:0xffb5b2bd, accent=light?0xff8a69d6:0xffb69aff;
+        String theme=getSharedPreferences("jelly_settings",0).getString("theme_color","purple");
+        int bg=light?0xfff8f7f5:0xff171719, panelColor=light?0xffe6e5e3:0xff303036, ink=light?0xff242326:0xfff0eff4, muted=light?0xff747177:0xffb5b2bd, accent="blue".equals(theme)?0xff64a9ff:("teal".equals(theme)?0xff55c7b0:("pink".equals(theme)?0xffed91c2:(light?0xff8a69d6:0xffb69aff)));
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(panelColor);
         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(bg);
