@@ -1,0 +1,110 @@
+name: JellyAI Sea 30M — checkpoint expansion and fine-tuning
+
+on:
+  push:
+    branches:
+      - sea-30m-checkpoint
+    paths:
+      - ".github/workflows/train_sea_30m.yml"
+      - "model_transformer.py"
+      - "migrate_checkpoint.py"
+      - "train_transformer.py"
+      - "export_onnx.py"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: jellyai-sea-30m-checkpoint
+  cancel-in-progress: false
+
+jobs:
+  train-30m:
+    name: Expand 19.5M checkpoint → fine-tune 30M → ONNX
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: sea-30m-checkpoint
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the known-good 19.5M checkpoint artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: 51448520395
+          name: sea-trained-model
+          path: source
+          if_no_artifact_found: fail
+
+      - name: Verify source checkpoint, tokenizer and training data
+        run: |
+          test -s source/checkpoint.pt
+          test -s source/tokenizer.json
+          test -s source/dataset.jsonl
+          ls -lh source/checkpoint.pt source/tokenizer.json source/dataset.jsonl
+
+      - name: Install CPU training and export dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0
+          python -m pip install onnx onnxruntime numpy tokenizers==0.21.4
+
+      - name: Expand checkpoint without discarding learned weights
+        run: python migrate_checkpoint.py --source source/checkpoint.pt --output checkpoint.pt
+
+      - name: Fine-tune the expanded 30M model
+        run: |
+          python train_transformer.py \
+            --dataset source/dataset.jsonl \
+            --tokenizer source/tokenizer.json \
+            --epochs 20 \
+            --batch-size 8 \
+            --resume checkpoint.pt \
+            --checkpoint checkpoint.pt
+
+      - name: Export and validate the 30M ONNX model
+        run: python export_onnx.py --checkpoint checkpoint.pt --tokenizer source/tokenizer.json --output jelly_sea_30m.onnx
+
+      - name: Write model metadata and verify parameter count
+        run: |
+          python - <<'PY'
+          import json, torch
+          from model_transformer import build_model, parameter_count
+          model = build_model()
+          ckpt = torch.load("checkpoint.pt", map_location="cpu", weights_only=False)
+          model.load_state_dict(ckpt["model"], strict=True)
+          assert parameter_count(model) == 30_003_200
+          with open("model-30m-info.json", "w", encoding="utf-8") as f:
+              json.dump({
+                  "name": "JellyAI Sea 1.0 30M",
+                  "parameters": parameter_count(model),
+                  "d_model": 448,
+                  "layers": 12,
+                  "heads": 8,
+                  "feed_forward": 1696,
+                  "context_length": 512,
+                  "vocab_size": 4096,
+                  "checkpoint_expanded_from": 19514880,
+                  "optimizer_state": "reset_after_architecture_expansion"
+              }, f, ensure_ascii=False, indent=2)
+          print("FINAL_PARAMETER_COUNT", parameter_count(model))
+          PY
+
+      - name: Upload 30M checkpoint and ONNX model
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-30m-trained-model
+          path: |
+            checkpoint.pt
+            jelly_sea_30m.onnx
+            source/tokenizer.json
+            source/dataset.jsonl
+            model-30m-info.json
+          if-no-files-found: error
+          retention-days: 30
