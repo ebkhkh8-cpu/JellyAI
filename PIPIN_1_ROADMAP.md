@@ -21,7 +21,7 @@ This document is the implementation contract for the Pipin 1 / JellyAI split.
 ## Multi-agent mode
 
 - User command: “Брадков, позови” (and equivalent explicit UI action).
-- Configurable maximum: 1–10 worker agents.
+- Configurable maximum: 1–15 worker agents.
 - Each worker gets a bounded subtask and the relevant conversation context; workers must not receive unrelated private data.
 - The UI displays **queued / running / completed / failed** counts based on actual worker state, plus a cancel-all action.
 - A coordinator merges worker results and reports disagreements. Never display a worker as running unless a task is actually executing.
@@ -52,13 +52,22 @@ This document is the implementation contract for the Pipin 1 / JellyAI split.
 1. Preserve and validate the existing Sea checkpoint; remove the normal-chat canned placeholder path without masking genuine errors.
 2. Extract Pipin into an independent Android app module with its own package, onboarding, Pipin Code screen and pixel-penguin asset.
 3. Add Pipione checkpoint migration/training and a benchmark comparing Pipione with Sea.
-4. Implement the real 1–10 worker queue and truthful live status display.
+4. Implement the real 1–15 worker queue and truthful live status display.
 5. Add Windows clients and CI builds for both products.
 6. Run Android/Windows smoke tests and publish APK/EXE artifacts; only then enable in-app download suggestions.
 
 ## Current repository state (baseline)
 
-- The repository currently has one Android application module, `:app`, with package `com.jellyai.app`.
-- Pipin currently exists only as a setup activity launched from JellyAI; it is not yet a standalone application.
+- The repository now has the original `:app` JellyAI module and a new standalone `:pipin` Android module with package `com.pipin.app`.
+- Pipin now has a standalone Android application shell and a separate launcher. The setup wizard in JellyAI remains the integration/onboarding entry point.
 - JellyCode is an existing JellyAI activity and must remain separate from Pipin Code.
 - The Sea Transformer source defines 19,514,880 parameters. The saved checkpoint and tokenizer must be treated as a matched pair.
+
+
+## Implementation update (2026-12-24)
+
+- Added `:pipin` Android application module, independent package `com.pipin.app`, launcher icon, chat screen, and a local ONNX generator port.
+- Added a real bounded agent task queue supporting up to 15 submitted agent jobs. Two ONNX inference jobs run concurrently to avoid loading 15 model sessions into phone RAM; remaining jobs are queued. The displayed counts are based on task state.
+- The current Pipin generator reuses Sea ONNX weights. Pipione 20.5M is not trained yet; do not label this build as a completed Pipione model or claim it is smarter than Sea.
+- Android build workflow must copy the matched Sea ONNX/tokenizer assets into both apps before assembling both APKs.
+- Windows desktop clients and their EXE packaging remain outstanding.
