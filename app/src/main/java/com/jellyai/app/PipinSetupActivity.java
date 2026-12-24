@@ -18,13 +18,14 @@ public class PipinSetupActivity extends Activity {
     private int page=0;
     private LinearLayout root, body, footer;
     private final String[] titles={
-        "Подключение к телефону","Подключение к компьютеру","Настройка Pipin",
-        "Моды Pipin","Изменение Pipin","Доступ и разрешения"
+        "Подключение к телефону","Подключение к компьютеру","Настройка Pipin 1",
+        "Брадки-агенты","Моды Pipin","Изменение Pipin","Доступ и разрешения"
     };
     private final String[] descriptions={
         "Pipin сможет работать вместе с JellyAI на этом телефоне. Для начала оставь JellyAI установленной и выбери режим «Подключить к JellyAI».",
         "Для связи с компьютером понадобится отдельный клиент Pipin для ПК и безопасное сопряжение устройств. Не вводи коды сопряжения на чужих устройствах.",
-        "Выбери имя, язык и поведение помощника. Модель Pipione будет отдельной локальной моделью Pipin; пока она не встроена в эту сборку.",
+        "Pipin 1 получит отдельную локальную модель Pipione 1.0. Цель проекта — около 20,5 млн обучаемых параметров с переносом совместимых весов Sea и дополнительным обучением.",
+        "Скажи «Брадков, позови» или нажми кнопку команды. Можно будет запросить до 10 агентов; экран покажет, сколько задач реально выполняется, ждёт, завершилось или завершилось с ошибкой. На телефоне лишние задачи будут вставать в очередь.",
         "Моды будут устанавливаться как пакеты Pipin с описанием запрашиваемых возможностей. Устанавливай только те, которым доверяешь.",
         "Можно будет менять тему, аватар и доступные команды. Системные файлы и настройки Android Pipin без разрешения менять не будет.",
         "Разрешения Android выдаются отдельно и только тобой. Поверх других приложений и фоновая работа необязательны; их можно включить позже в настройках."
@@ -50,7 +51,7 @@ public class PipinSetupActivity extends Activity {
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(12);root.addView(title,tp);
         TextView welcome=label("Welcome to Pipin!",19,Color.rgb(65,65,65));welcome.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.topMargin=dp(28);root.addView(welcome,wp);
-        TextView sub=label("Твой отдельный помощник-компаньон.",14,Color.GRAY);sub.setGravity(Gravity.CENTER);
+        TextView sub=label("Pipin 1 · отдельный помощник-компаньон.",14,Color.GRAY);sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(8);root.addView(sub,sp);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(38);
@@ -88,7 +89,7 @@ public class PipinSetupActivity extends Activity {
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(9);
         actions.addView(button("Настроить работу в фоне",0xffeeeeee,Color.DKGRAY,()->openBackground()),bp);
         LinearLayout.LayoutParams xp=new LinearLayout.LayoutParams(-1,-2);xp.topMargin=dp(9);
-        actions.addView(button("Скачать отдельный Pipin",0xffeeeeee,Color.DKGRAY,()->new AlertDialog.Builder(this).setTitle("Pipin для Android").setMessage("Отдельное приложение Pipin с собственной моделью Pipione ещё не собрано. Сейчас можно подключить мастер Pipin к JellyAI; отдельный APK появится после сборки модели и приложения.").setPositiveButton("Понятно",null).show()),xp);
+        actions.addView(button("Pipin 1 · APK / EXE",0xffeeeeee,Color.DKGRAY,()->new AlertDialog.Builder(this).setTitle("Pipin для Android").setMessage("Pipin 1 пока готовится: отдельные APK и EXE, модель Pipione и настоящий пул до 10 агентов ещё не собраны. Эта кнопка пока не начинает загрузку. Когда сборки пройдут проверки, здесь появятся реальные ссылки на Android и Windows.").setPositiveButton("Понятно",null).show()),xp);
         root.addView(actions,ap);
         LinearLayout.LayoutParams close=new LinearLayout.LayoutParams(-1,-2);close.topMargin=dp(12);
         root.addView(button("Закрыть",0xffeeeeee,Color.DKGRAY,()->finish()),close);
