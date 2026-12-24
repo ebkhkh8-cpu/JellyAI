@@ -724,6 +724,7 @@ public class MainActivity extends Activity {
         LinearLayout actions=column();
         addMenuRow(actions,"plus","Новый чат","Создать отдельный диалог",()->{((AlertDialog)panel.getTag()).dismiss();createChat(true);});
         addMenuRow(actions,"settings","Настройки и модели","Голос, модель и параметры",()->{((AlertDialog)panel.getTag()).dismiss();showSettings();});
+        addMenuRow(actions,"code","Pipin — помощник-компаньон","Настройка, подключение к JellyAI и разрешения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,PipinSetupActivity.class));});
         addMenuRow(actions,"code","JellyCode — помощник программиста","Локальные заготовки кода и сбор примеров для обучения",()->{((AlertDialog)panel.getTag()).dismiss();startActivity(new Intent(this,JCodeActivity.class));});
         addMenuRow(actions,"export","Экспорт памяти","Сохранить чаты и знания",()->{((AlertDialog)panel.getTag()).dismiss();exportMemory();});
         addMenuRow(actions,"import","Импорт памяти","Восстановить из файла",()->{((AlertDialog)panel.getTag()).dismiss();importMemory();});
