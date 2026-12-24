@@ -1,6 +1,7 @@
 name: JellyAI Sea 30M — checkpoint expansion and fine-tuning
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - sea-30m-checkpoint
