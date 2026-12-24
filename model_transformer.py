@@ -27,7 +27,7 @@ class CausalSelfAttention(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, d=448, h=8, ff=1696, ctx=512):
+    def __init__(self, d=448, h=8, ff=1742, ctx=512):
         super().__init__()
         self.ln1 = nn.LayerNorm(d)
         self.attn = CausalSelfAttention(d, h, ctx)
@@ -41,7 +41,7 @@ class Block(nn.Module):
 
 
 class JellySeaTransformer(nn.Module):
-    def __init__(self, vocab_size=4096, d_model=448, n_layers=12, n_heads=8, d_ff=1696, context_length=512):
+    def __init__(self, vocab_size=4096, d_model=448, n_layers=12, n_heads=8, d_ff=1742, context_length=512):
         super().__init__()
         self.token_embedding = nn.Embedding(vocab_size, d_model)
         self.position_embedding = nn.Embedding(context_length, d_model)
@@ -69,7 +69,7 @@ def build_model():
     model = JellySeaTransformer()
     count = parameter_count(model)
     print(f"Exact parameters: {count:,}", flush=True)
-    assert count == 30_003_200, f"Expected 30,003,200, got {count}"
+    assert count == 30_497_792, f"Expected 30,497,792, got {count}"
     return model
 
 
