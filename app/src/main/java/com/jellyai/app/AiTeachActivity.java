@@ -38,7 +38,7 @@ public final class AiTeachActivity extends Activity {
         TextView title=text("AiTeach",27,ink);title.setTypeface(Typeface.create("sans-serif-medium",0));
         LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(5);open.addView(title,tp);
         TextView subtitle=text("Обучение и накопление примеров",13,muted);open.addView(subtitle);
-        root.addView(open,new FrameLayout.LayoutParams(-1,0,Gravity.TOP));
+        root.addView(open,new FrameLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().heightPixels*.25f),Gravity.TOP));
         panel=column();panel.setPadding(dp(20),dp(20),dp(20),dp(16));panel.setBackground(shape(panelColor,28,28,0,0));
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView penguin=new ImageView(this);penguin.setImageResource(R.drawable.pipin_pixel_penguin);penguin.setBackground(shape(0xff17181d,14,14,14,14));penguin.setClipToOutline(true);
