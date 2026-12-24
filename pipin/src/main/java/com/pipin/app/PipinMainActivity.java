@@ -54,10 +54,13 @@ public final class PipinMainActivity extends Activity {
         showAgentNames=getSharedPreferences("pipin_settings",0).getBoolean("show_agent_names",true);
         model=new JellySeaTransformerGenerator(this);agents=new AgentPool(this);
         build();
-        agents.setListener((q,r,c,f,last)->runOnUiThread(()->{
-            if(agentSummary!=null)agentSummary.setText("Агенты  ·  "+r+" работают  ·  "+q+" в очереди  ·  "+c+" готово  ·  "+f+" ошибок");
-            if(agentLastStatus!=null)agentLastStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
-        }));
+         agents.setListener(new AgentPool.Listener(){
+            @Override public void onChanged(int q,int r,int c,int f,String last){runOnUiThread(()->{
+                if(agentSummary!=null)agentSummary.setText("Агенты: "+configuredAgents+" настроено · "+r+" работают · "+q+" в очереди · "+c+" готово · "+f+" ошибок");
+                if(agentLastStatus!=null)agentLastStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
+            });}
+            @Override public void onResult(String result){runOnUiThread(()->append("assistant",result));}
+        });
         handler.post(clockTick);
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT
                 && !getSharedPreferences("pipin_settings",0).getBoolean("orientation_prompt_shown",false)){
