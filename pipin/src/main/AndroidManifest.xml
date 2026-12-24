@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Pipin 1" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/pipin_icon" android:usesCleartextTraffic="false">
+        <activity android:name=".PipinMainActivity" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    </application>
+</manifest>
