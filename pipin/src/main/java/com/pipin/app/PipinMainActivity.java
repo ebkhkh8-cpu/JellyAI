@@ -80,7 +80,7 @@ public final class PipinMainActivity extends Activity {
     private void build(){
         root=column();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(10),dp(16),dp(8));root.setFitsSystemWindows(true);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView avatar=new ImageView(this);avatar.setImageResource(R.drawable.pipin_pixel_penguin);avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ImageView avatar=new ImageView(this);avatar.setImageResource(R.drawable.pipin_pixel_penguin);avatar.setScaleType(ImageView.ScaleType.FIT_CENTER);avatar.setPadding(dp(3),dp(3),dp(3),dp(3));
         avatar.setBackground(shape(0xff15161a,14));avatar.setClipToOutline(true);
         header.addView(avatar,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout brand=column();brand.setPadding(dp(10),0,0,0);
@@ -136,8 +136,8 @@ public final class PipinMainActivity extends Activity {
         if(messages==null)return;
         messages.removeAllViews();
         if(codeMode){
-            TextView terminal=text("PIPIN CODE  ·  локальная генерация кода",12,0xffd5d5dc);
-            terminal.setTypeface(Typeface.MONOSPACE);terminal.setPadding(dp(14),dp(12),dp(14),dp(12));terminal.setBackground(shape(0xff17181d,16));
+            TextView terminal=text("PIPIN CODE  ·  локальная генерация кода",12,Color.WHITE);
+            terminal.setTypeface(Typeface.MONOSPACE);terminal.setPadding(dp(14),dp(12),dp(14),dp(12));terminal.setBackground(shape(themeMode.equals("light")?0xff24252b:0xff080808,16));
             messages.addView(terminal,new LinearLayout.LayoutParams(-1,-2));
             TextView hint=text("Опиши задачу обычным языком. Pipin подготовит код и объяснит, что он делает.",13,MUTED);
             LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(12);messages.addView(hint,hp);
@@ -153,7 +153,7 @@ public final class PipinMainActivity extends Activity {
         boolean user="user".equals(role);
         LinearLayout row=new LinearLayout(this);row.setGravity(user?Gravity.END:Gravity.START);
         TextView bubble=text(body,15,user?Color.WHITE:INK);bubble.setLineSpacing(dp(2),1f);bubble.setPadding(dp(14),dp(11),dp(14),dp(11));
-        if(codeMode&&!user){bubble.setTypeface(Typeface.MONOSPACE);bubble.setTextColor(0xffe6e7ed);bubble.setBackground(shape(0xff17181d,19));}
+        if(codeMode&&!user){bubble.setTypeface(Typeface.MONOSPACE);bubble.setTextColor(0xffe6e7ed);bubble.setBackground(shape(themeMode.equals("light")?0xff24252b:0xff080808,19));}
         else bubble.setBackground(shape(user?ACCENT:CARD,19));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.82f),-2);
         bp.topMargin=dp(5);bp.bottomMargin=dp(5);row.addView(bubble,bp);messages.addView(row,new LinearLayout.LayoutParams(-1,-2));
@@ -212,23 +212,27 @@ public final class PipinMainActivity extends Activity {
         TextView themeLabel=text("Тема приложения",14,INK);LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,-2);tlp.topMargin=dp(14);box.addView(themeLabel,tlp);
         RadioGroup themes=new RadioGroup(this);themes.setOrientation(RadioGroup.VERTICAL);
         String[] themeNames={"Светлая","Тёмная","AMOLED"};String[] themeValues={"light","dark","amoled"};
-        for(int i=0;i<themeNames.length;i++){RadioButton rb=new RadioButton(this);rb.setText(themeNames[i]);rb.setTextColor(INK);rb.setId(100+i);themes.addView(rb);if(themeValues[i].equals(themeMode))rb.setChecked(true);}
+        for(int i=0;i<themeNames.length;i++){RadioButton rb=new RadioButton(this);rb.setText(themeNames[i]);rb.setTextColor(INK);rb.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));rb.setId(100+i);themes.addView(rb);if(themeValues[i].equals(themeMode))rb.setChecked(true);}
         themes.setOnCheckedChangeListener((g,id)->{if(id>=100&&id<=102){themeMode=themeValues[id-100];getSharedPreferences("pipin_settings",0).edit().putString("theme",themeMode).apply();}});
         box.addView(themes);
-        Button openChat=new Button(this);openChat.setText("Открыть чат с Pipin");box.addView(openChat);
-        Button openCode=new Button(this);openCode.setText("Открыть Pipin Code");box.addView(openCode);
+        Button openChat=new Button(this);openChat.setText("Открыть чат с Pipin");styleSettingsButton(openChat);box.addView(openChat);
+        Button openCode=new Button(this);openCode.setText("Открыть Pipin Code");styleSettingsButton(openCode);box.addView(openCode);
         TextView label=text("Количество агентов: "+configuredAgents,14,INK);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(16);box.addView(label,lp);
         SeekBar count=new SeekBar(this);count.setMax(14);count.setProgress(configuredAgents-1);count.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));count.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         count.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){configuredAgents=p+1;label.setText("Количество агентов: "+configuredAgents);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){getSharedPreferences("pipin_settings",0).edit().putInt("agent_count",configuredAgents).apply();if(agentSummary!=null)agentSummary.setText("Агенты · "+configuredAgents+" настроено · готов к работе");}});
         box.addView(count);
-        CheckBox names=new CheckBox(this);names.setText("Показывать имена и роли агентов");names.setTextColor(INK);names.setChecked(showAgentNames);
+        CheckBox names=new CheckBox(this);names.setText("Показывать имена и роли агентов");names.setTextColor(INK);names.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));names.setChecked(showAgentNames);
         names.setOnCheckedChangeListener((b,v)->{showAgentNames=v;getSharedPreferences("pipin_settings",0).edit().putBoolean("show_agent_names",v).apply();});box.addView(names);
         TextView note=text("На телефоне максимум два задания выполняются одновременно; остальные задачи ждут в очереди. Это ограничение защищает память и не означает 15 одновременных моделей.",12,MUTED);note.setPadding(0,dp(8),0,0);box.addView(note);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(box).setPositiveButton("Готово",null).create();
         openChat.setOnClickListener(v->{codeMode=false;dialog.dismiss();renderMessages();});
         openCode.setOnClickListener(v->{codeMode=true;dialog.dismiss();renderMessages();});
         dialog.show();
+        dialog.getWindow().setBackgroundDrawable(shape(CARD,22));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ACCENT);
     }
+
+    private void styleSettingsButton(Button button){button.setTextColor(INK);button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(BG));button.setAllCaps(false);}
 
     private void launchAgents(String request){
         agents.summon(request,configuredAgents);
