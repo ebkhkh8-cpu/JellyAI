@@ -78,57 +78,48 @@ public final class PipinMainActivity extends Activity {
     }
 
     private void build(){
-        root=column();root.setBackgroundColor(BG);root.setPadding(dp(16),dp(10),dp(16),dp(8));root.setFitsSystemWindows(true);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView avatar=new ImageView(this);avatar.setImageResource(R.drawable.pipin_pixel_penguin);avatar.setScaleType(ImageView.ScaleType.FIT_CENTER);avatar.setPadding(dp(3),dp(3),dp(3),dp(3));
-        avatar.setBackground(shape(0xff15161a,14));avatar.setClipToOutline(true);
-        header.addView(avatar,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout brand=column();brand.setPadding(dp(10),0,0,0);
-        TextView title=text("Pipin",20,INK);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        brand.addView(title);
-        TextView sub=text("Локальный помощник",11,MUTED);brand.addView(sub);
-        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView settings=actionChip("⚙");settings.setOnClickListener(v->showSettings());
-        LinearLayout.LayoutParams setLp=new LinearLayout.LayoutParams(dp(44),dp(42));setLp.leftMargin=dp(7);setLp.topMargin=dp(9);header.addView(settings,setLp);
-        root.addView(header);
+        root=column();root.setBackgroundColor(Color.BLACK);root.setPadding(dp(12),dp(8),dp(12),dp(8));root.setFitsSystemWindows(true);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.TOP);
+        ImageView avatar=new ImageView(this);avatar.setImageResource(R.drawable.pipin_pixel_penguin);avatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        avatar.setBackground(shape(0xff080808,4));avatar.setPadding(dp(2),dp(2),dp(2),dp(2));
+        header.addView(avatar,new LinearLayout.LayoutParams(dp(112),dp(112)));
+        LinearLayout status=column();status.setPadding(dp(12),dp(3),dp(2),0);
+        TextView title=text("PIPIN CODE",18,Color.WHITE);title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);status.addView(title);
+        modelStatus=text("ИИ: Sea 1.0 · локально",11,0xffdddddd);modelStatus.setTypeface(Typeface.MONOSPACE);status.addView(modelStatus);
+        agentSummary=text("АГЕНТЫ: "+configuredAgents+" · ожидание",11,0xffdddddd);agentSummary.setTypeface(Typeface.MONOSPACE);
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(8);status.addView(agentSummary,ap);
+        agentLastStatus=text("СТАТУС: готов",10,0xffaaaaaa);agentLastStatus.setTypeface(Typeface.MONOSPACE);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(5);status.addView(agentLastStatus,sp);
+        clock=text("--:--",10,0xff888888);clock.setTypeface(Typeface.MONOSPACE);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(5);status.addView(clock,cp);
+        header.addView(status,new LinearLayout.LayoutParams(0,-2,1));
+        TextView settings=actionChip("SET");settings.setTextColor(Color.WHITE);settings.setTypeface(Typeface.MONOSPACE);settings.setBackground(shape(0xff151515,3));settings.setOnClickListener(v->showSettings());
+        header.addView(settings,new LinearLayout.LayoutParams(dp(42),dp(34)));
+        root.addView(header,new LinearLayout.LayoutParams(-1,-2));
 
-        LinearLayout info=column();info.setPadding(dp(13),dp(9),dp(13),dp(9));info.setBackground(shape(CARD,17));
-        LinearLayout meta=new LinearLayout(this);meta.setGravity(Gravity.CENTER_VERTICAL);
-        modelStatus=text("Sea 1.0 · локальная ONNX-модель",12,INK);meta.addView(modelStatus,new LinearLayout.LayoutParams(0,-2,1));
-        clock=text("--:--",12,MUTED);meta.addView(clock);info.addView(meta);
-        agentSummary=text("Агенты · "+configuredAgents+" настроено · готов к работе",11,MUTED);
-        LinearLayout.LayoutParams al=new LinearLayout.LayoutParams(-1,-2);al.topMargin=dp(5);info.addView(agentSummary,al);
-        agentLastStatus=text("Статус: готов к работе",10,MUTED);
-        LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(3);info.addView(agentLastStatus,sl);
-        LinearLayout.LayoutParams il=new LinearLayout.LayoutParams(-1,-2);il.topMargin=dp(10);root.addView(info,il);
-
-        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
-        messages=column();messages.setPadding(dp(2),dp(12),dp(2),dp(14));scroll.addView(messages);
+        scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
+        messages=column();messages.setPadding(dp(2),dp(5),dp(2),dp(12));scroll.addView(messages);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        LinearLayout composerCard=new LinearLayout(this);composerCard.setGravity(Gravity.CENTER_VERTICAL);composerCard.setPadding(dp(10),dp(6),dp(7),dp(6));composerCard.setFocusable(false);composerCard.setFocusableInTouchMode(false);
-        GradientDrawable composerBg=shape(CARD,25);composerBg.setStroke(dp(1),themeMode.equals("light")?0xffe6e6e9:0xff484b53);composerCard.setBackground(composerBg);
-        composer=new EditText(this);composer.setTextColor(INK);composer.setHintTextColor(MUTED);composer.setHint("Сообщение Pipin…");
-        composer.setTextSize(15);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(4);
-        composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        LinearLayout composerCard=new LinearLayout(this);composerCard.setGravity(Gravity.CENTER_VERTICAL);composerCard.setPadding(dp(9),dp(5),dp(7),dp(5));composerCard.setBackground(shape(0xff080808,3));
+        TextView prompt=text(">",20,Color.WHITE);prompt.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);composerCard.addView(prompt,new LinearLayout.LayoutParams(dp(24),-2));
+        composer=new EditText(this);composer.setTextColor(Color.WHITE);composer.setHintTextColor(0xff777777);composer.setHint("введи команду или задачу…");
+        composer.setTextSize(14);composer.setTypeface(Typeface.MONOSPACE);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(4);
+        composer.setPadding(dp(4),dp(8),dp(4),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){send();return true;}return false;});
         composerCard.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        TextView send=actionChip("↑");send.setTextColor(Color.WHITE);send.setTextSize(22);send.setBackground(shape(ACCENT,22));
-        send.setOnClickListener(v->send());composerCard.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
-        LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(-1,-2);cl.topMargin=dp(8);root.addView(composerCard,cl);
-        composer.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        composer.setOnFocusChangeListener((v,hasFocus)->{if(hasFocus)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));});
-        TextView foot=text("Enter — отправить   ·   /help — команды",10,MUTED);foot.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fl=new LinearLayout.LayoutParams(-1,-2);fl.topMargin=dp(5);root.addView(foot,fl);
+        TextView send=actionChip("↵");send.setTextColor(Color.BLACK);send.setTextSize(19);send.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);send.setBackground(shape(Color.WHITE,3));send.setOnClickListener(v->send());
+        composerCard.addView(send,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(-1,-2);cl.topMargin=dp(7);root.addView(composerCard,cl);
+        TextView foot=text("/help  ·  /agents 1-15  ·  /status",10,0xff888888);foot.setTypeface(Typeface.MONOSPACE);foot.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fl=new LinearLayout.LayoutParams(-1,-2);fl.topMargin=dp(4);root.addView(foot,fl);
         setContentView(root);
-        if(history.length()==0)append("assistant","Pipin Code готов. Опиши задачу — помогу написать и разобрать код. Команды: /help");
+        if(history.length()==0)append("assistant","Pipin Code готов.\\n> Введи задачу или /help.");
         else renderMessages();
     }
 
     private void applyThemeColors(){
-        if("dark".equals(themeMode)){BG=0xff17181c;CARD=0xff24262c;INK=0xfff1f1f4;MUTED=0xffa4a7b0;ACCENT=0xff9278ed;}
-        else if("amoled".equals(themeMode)){BG=Color.BLACK;CARD=0xff111111;INK=Color.WHITE;MUTED=0xffa0a0a0;ACCENT=0xffa18aff;}
-        else{BG=0xfff7f7f8;CARD=Color.WHITE;INK=0xff202124;MUTED=0xff74777d;ACCENT=0xff6d55c7;}
+        themeMode="amoled";BG=Color.BLACK;CARD=0xff101010;INK=Color.WHITE;MUTED=0xffaaaaaa;ACCENT=Color.WHITE;
     }
 
     private TextView actionChip(String value){TextView t=text(value,17,INK);t.setGravity(Gravity.CENTER);t.setBackground(shape(CARD,15));return t;}
@@ -151,10 +142,9 @@ public final class PipinMainActivity extends Activity {
 
     private void addBubble(String role,String body){
         boolean user="user".equals(role);
-        LinearLayout row=new LinearLayout(this);row.setGravity(user?Gravity.END:Gravity.START);
-        TextView bubble=text(body,15,user?Color.WHITE:INK);bubble.setLineSpacing(dp(2),1f);bubble.setPadding(dp(14),dp(11),dp(14),dp(11));
-        if(codeMode&&!user){bubble.setTypeface(Typeface.MONOSPACE);bubble.setTextColor(0xffe6e7ed);bubble.setBackground(shape(themeMode.equals("light")?0xff24252b:0xff080808,19));}
-        else bubble.setBackground(shape(user?ACCENT:CARD,19));
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.START);
+        TextView bubble=text((user?"YOU  >  ":"PIPIN  >  ")+body,14,Color.WHITE);bubble.setLineSpacing(dp(2),1f);bubble.setPadding(dp(14),dp(11),dp(14),dp(11));
+        bubble.setTypeface(Typeface.MONOSPACE);bubble.setBackgroundColor(Color.TRANSPARENT);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.82f),-2);
         bp.topMargin=dp(5);bp.bottomMargin=dp(5);row.addView(bubble,bp);messages.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -219,8 +209,7 @@ public final class PipinMainActivity extends Activity {
     }
     private void showAddPeer(){
         EditText input=new EditText(this);input.setSingleLine(false);input.setHint("PAIR1-…");input.setTextSize(14);
-        new AlertDialog.Builder(this).setTitle("Добавить код JellyAI").setMessage("Вставь код, который скопировал в JellyAI.")
-            .setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
+        new AlertDialog.Builder(this).setTitle("Добавить код JellyAI").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
                 try{PairingVault.addPeer(this,input.getText().toString());Toast.makeText(this,"Код JellyAI сохранён в защищённом хранилище",Toast.LENGTH_LONG).show();}
                 catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
             }).show();
@@ -229,9 +218,9 @@ public final class PipinMainActivity extends Activity {
     private void showSettings(){
         LinearLayout box=column();box.setPadding(dp(22),dp(18),dp(22),dp(10));box.setBackground(shape(CARD,22));
         TextView title=text("Настройки Pipin",21,INK);title.setTypeface(null,Typeface.BOLD);box.addView(title);
-        TextView themeLabel=text("Тема приложения",14,INK);LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,-2);tlp.topMargin=dp(14);box.addView(themeLabel,tlp);
+        TextView themeLabel=text("Тема Pipin Code — чёрно-белая",14,INK);LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,-2);tlp.topMargin=dp(14);box.addView(themeLabel,tlp);
         RadioGroup themes=new RadioGroup(this);themes.setOrientation(RadioGroup.VERTICAL);
-        String[] themeNames={"Светлая","Тёмная","AMOLED"};String[] themeValues={"light","dark","amoled"};
+        String[] themeNames={"Чёрно-белая"};String[] themeValues={"amoled"};
         for(int i=0;i<themeNames.length;i++){RadioButton rb=new RadioButton(this);rb.setText(themeNames[i]);rb.setTextColor(INK);rb.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));rb.setId(100+i);themes.addView(rb);if(themeValues[i].equals(themeMode))rb.setChecked(true);}
         themes.setOnCheckedChangeListener((g,id)->{if(id>=100&&id<=102){themeMode=themeValues[id-100];getSharedPreferences("pipin_settings",0).edit().putString("theme",themeMode).apply();}});
         box.addView(themes);
