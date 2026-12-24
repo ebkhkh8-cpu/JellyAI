@@ -101,7 +101,7 @@ final class ByteLevelBpeTokenizer {
     }
 
     private void encodePlain(String text,List<Integer> out){
-        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",Pattern.UNICODE_CHARACTER_CLASS);
+        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+");
         Matcher matcher=pattern.matcher(text);
         while(matcher.find()){
             byte[] bytes=matcher.group().getBytes(StandardCharsets.UTF_8);
