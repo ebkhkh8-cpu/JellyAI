@@ -237,7 +237,8 @@ public final class PipinMainActivity extends Activity {
         box.addView(themes);
         Button openChat=new Button(this);openChat.setText("Открыть чат с Pipin");styleSettingsButton(openChat);box.addView(openChat);
         Button openCode=new Button(this);openCode.setText("Открыть Pipin Code");styleSettingsButton(openCode);box.addView(openCode);
-        Button pairing=new Button(this);pairing.setText("Связь с JellyAI · коды");styleSettingsButton(pairing);pairing.setOnClickListener(v->showPairing());box.addView(pairing);\n        TextView label=text("Количество агентов: "+configuredAgents,14,INK);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(16);box.addView(label,lp);
+        Button pairing=new Button(this);pairing.setText("Связь с JellyAI · коды");styleSettingsButton(pairing);pairing.setOnClickListener(v->showPairing());box.addView(pairing);
+        TextView label=text("Количество агентов: "+configuredAgents,14,INK);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(16);box.addView(label,lp);
         SeekBar count=new SeekBar(this);count.setMax(14);count.setProgress(configuredAgents-1);count.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));count.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         count.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){configuredAgents=p+1;label.setText("Количество агентов: "+configuredAgents);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){getSharedPreferences("pipin_settings",0).edit().putInt("agent_count",configuredAgents).apply();if(agentSummary!=null)agentSummary.setText("Агенты · "+configuredAgents+" настроено · готов к работе");}});
         box.addView(count);
