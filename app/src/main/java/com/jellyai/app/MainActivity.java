@@ -193,7 +193,8 @@ public class MainActivity extends Activity {
             case "settings":c.drawCircle(0,0,4,p);for(int i=0;i<8;i++){double a=i*Math.PI/4;c.drawLine((float)Math.cos(a)*6,(float)Math.sin(a)*6,(float)Math.cos(a)*9,(float)Math.sin(a)*9,p);}break;
             case "export":c.drawLine(0,7,0,-7,p);c.drawLine(-4,-3,0,-7,p);c.drawLine(4,-3,0,-7,p);c.drawLine(-8,5,-8,9,p);c.drawLine(-8,9,8,9,p);c.drawLine(8,9,8,5,p);break;
             case "import":c.drawLine(0,-7,0,7,p);c.drawLine(-4,3,0,7,p);c.drawLine(4,3,0,7,p);c.drawLine(-8,-5,-8,-9,p);c.drawLine(-8,-9,8,-9,p);c.drawLine(8,-9,8,-5,p);break;
-            case "pipin":p.setStyle(android.graphics.Paint.Style.FILL);c.drawRect(-7,-8,7,8,p);p.setColor(bg);c.drawRect(-4,-3,4,7,p);p.setColor(accent);c.drawRect(-4,-6,-2,-4,p);c.drawRect(2,-6,4,-4,p);c.drawRect(-2,1,2,3,p);p.setStyle(android.graphics.Paint.Style.STROKE);break;\n            case "code":c.drawLine(-8,-5,-2,0,p);c.drawLine(-2,0,-8,5,p);c.drawLine(8,-5,2,0,p);c.drawLine(2,0,8,5,p);c.drawLine(2,-8,-2,8,p);break;
+            case "pipin":p.setStyle(android.graphics.Paint.Style.FILL);c.drawRect(-7,-8,7,8,p);p.setColor(bg);c.drawRect(-4,-3,4,7,p);p.setColor(accent);c.drawRect(-4,-6,-2,-4,p);c.drawRect(2,-6,4,-4,p);c.drawRect(-2,1,2,3,p);p.setStyle(android.graphics.Paint.Style.STROKE);break;
+            case "code":c.drawLine(-8,-5,-2,0,p);c.drawLine(-2,0,-8,5,p);c.drawLine(8,-5,2,0,p);c.drawLine(2,0,8,5,p);c.drawLine(2,-8,-2,8,p);break;
             }c.restore();}
     }
 
