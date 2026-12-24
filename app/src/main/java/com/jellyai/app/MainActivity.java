@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         android.content.SharedPreferences settings=getSharedPreferences("jelly_settings",0);
         if(!settings.getBoolean("dialog_beta_migrated",false)){
-            settings.edit().putString("chat_model","dialog_beta").putBoolean("dialog_beta_migrated",true).apply();
+            settings.edit().putString("chat_model","sea_transformer").putBoolean("dialog_beta_migrated",true).apply();
         }
         loadChats();
         generationDetails=getSharedPreferences("jelly_settings",0).getString(GENERATION_LOG_KEY,"");
@@ -328,7 +328,7 @@ public class MainActivity extends Activity {
         LinearLayout modelBar=new LinearLayout(this);
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
-        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
+        String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea_transformer");
         String selectedLabel="JellyAI Sea 1.0";
         TextView activeModel=text("✦  "+selectedLabel+"  ▾",12,accent);
         activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -1282,11 +1282,11 @@ public class MainActivity extends Activity {
     }
     private void showModelPicker(){
         palette();
-        ArrayList<String> ids=new ArrayList<>(Arrays.asList("dialog_beta"));
+        ArrayList<String> ids=new ArrayList<>(Arrays.asList("sea_transformer"));
         ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Sea 1.0"));
-        ArrayList<String> details=new ArrayList<>(Arrays.asList("Основная локальная нейросеть JellyAI Sea 1.0 · 500 тыс. параметров."));
+        ArrayList<String> details=new ArrayList<>(Arrays.asList("Локальный Sea Transformer · 19 514 880 обучаемых параметров · около 20 млн."));
         String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
-        if(!"dialog_beta".equals(current)){current="dialog_beta";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
+        if(!"sea_transformer".equals(current)){current="sea_transformer";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
         LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
         TextView heading=text("Модели JellyAI",22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
         TextView hint=text("Активная модель JellyAI Sea 1.0. Старые профили сохранены в репозитории, но скрыты из приложения. Обычные текстовые ответы генерирует только локальная нейросеть Sea 1.0. Шаблонные резервные ответы отключены.",12,muted);
