@@ -1,4 +1,5 @@
 # Build configuration: keep desktop module repository declarations in settings.gradle.
+# UI refresh: Pipin Code monochrome terminal and JellyAI/Pipin pairing UI.
 name: JellyAI Sea — Transformer → training → APK
 
 on:
