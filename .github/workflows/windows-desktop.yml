@@ -1,3 +1,4 @@
+# Build configuration: desktop dependencies are resolved from settings.gradle.
 name: Build JellyAI and Pipin for Windows
 
 on:
