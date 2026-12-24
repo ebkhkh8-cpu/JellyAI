@@ -59,7 +59,7 @@ public final class PipinMainActivity extends Activity {
                 if(agentSummary!=null)agentSummary.setText("Агенты: "+configuredAgents+" настроено · "+r+" работают · "+q+" в очереди · "+c+" готово · "+f+" ошибок");
                 if(agentLastStatus!=null)agentLastStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
             });}
-            @Override public void onResult(String result){runOnUiThread(()->append("assistant",result));}
+            @Override public void onResult(String result){runOnUiThread(()->append("assistant",showAgentNames?result:result.replaceFirst("Агент \\d+ · [^\\n]+\\n","Ответ агента\\n")));}
         });
         handler.post(clockTick);
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT
@@ -141,7 +141,8 @@ public final class PipinMainActivity extends Activity {
         boolean user="user".equals(role);
         LinearLayout row=new LinearLayout(this);row.setGravity(user?Gravity.END:Gravity.START);
         TextView bubble=text(body,15,user?Color.WHITE:INK);bubble.setLineSpacing(dp(2),1f);bubble.setPadding(dp(14),dp(11),dp(14),dp(11));
-        bubble.setBackground(shape(user?ACCENT:Color.WHITE,19));
+        if(codeMode&&!user){bubble.setTypeface(Typeface.MONOSPACE);bubble.setTextColor(0xffe6e7ed);bubble.setBackground(shape(0xff17181d,19));}
+        else bubble.setBackground(shape(user?ACCENT:Color.WHITE,19));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.82f),-2);
         bp.topMargin=dp(5);bp.bottomMargin=dp(5);row.addView(bubble,bp);messages.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
