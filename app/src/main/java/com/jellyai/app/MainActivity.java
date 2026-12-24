@@ -1095,7 +1095,8 @@ public class MainActivity extends Activity {
         addPreferenceSpinner(box,"Смайлики",new String[]{"По умолчанию","Чаще","Не использовать"}, "emoji_mode",new String[]{"default","more","off"});
         addPreferenceSpinner(box,"Цвет темы",new String[]{"Фиолетовый","Синий","Бирюзовый","Розовый"}, "theme_color",new String[]{"purple","blue","teal","pink"});
         addPreferenceSpinner(box,"Фон",new String[]{"Тёмный","Светлый","Автоматический"}, "background_mode",new String[]{"dark","light","auto"});
-        addSettingsAction(box,"Выбрать голос","Настроить системный голос",()->showVoicePicker());
+        addSettingsAction(box,"Связь с Pipin · коды","Показать свой код JellyAI или добавить код Pipin",()->showPairing());
+         addSettingsAction(box,"Выбрать голос","Настроить системный голос",()->showVoicePicker());
         addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
         addSettingsAction(box,"Выбрать модель","Переключить модель чата",()->showModelPicker());
         addSettingsAction(box,"Google Programmable Search","Подключить Google Search API (нужны API key и Search Engine ID)",()->showGoogleSearchSetup());
