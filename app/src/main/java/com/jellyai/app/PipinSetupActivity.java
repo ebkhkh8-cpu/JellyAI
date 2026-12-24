@@ -19,7 +19,7 @@ public class PipinSetupActivity extends Activity {
     private LinearLayout root, body, footer;
     private final String[] titles={
         "Подключение к телефону","Подключение к компьютеру","Настройка Pipin 1",
-        "Брадки-агенты","Моды Pipin","Изменение Pipin","Доступ и разрешения"
+        "Агенты Pipin","Моды Pipin","Изменение Pipin","Доступ и разрешения"
     };
     private final String[] descriptions={
         "Pipin сможет работать вместе с JellyAI на этом телефоне. Для начала оставь JellyAI установленной и выбери режим «Подключить к JellyAI».",
