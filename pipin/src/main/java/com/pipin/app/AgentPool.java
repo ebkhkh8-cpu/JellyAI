@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** A bounded queue of up to 15 role-based tasks; two ONNX jobs run concurrently on phones. */
 final class AgentPool {
-    interface Listener { void onChanged(int queued,int running,int completed,int failed,String latest); }
+    interface Listener { void onChanged(int queued,int running,int completed,int failed,String latest); void onResult(String result); }
     private final ExecutorService executor=Executors.newFixedThreadPool(2);
     private final AtomicInteger queued=new AtomicInteger(),running=new AtomicInteger(),completed=new AtomicInteger(),failed=new AtomicInteger();
     private final Context context;
@@ -25,7 +25,7 @@ final class AgentPool {
                 String prompt="Ты агент Pipin. Твоя отдельная роль: "+role(id)+". Проанализируй только свою часть задачи, дай полезный проверяемый результат, не выдумывай факты и не утверждай, что выполнял действия вне чата. Запрос: "+request;
                 String answer=model.generate(prompt,"fast","",null);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException(model.getLastError());
-                completed.incrementAndGet();notifyState("Агент "+id+" · "+role(id)+" завершил задачу.");
+                completed.incrementAndGet();Listener sink=listener;if(sink!=null){String result=answer.length()>1200?answer.substring(0,1200)+"…":answer;sink.onResult("Агент "+id+" · "+role(id)+"\n"+result);}notifyState("Агент "+id+" · "+role(id)+" завершил задачу.");
             }catch(Throwable e){failed.incrementAndGet();notifyState("Агент "+id+" завершился с ошибкой: "+e.getMessage());}
             finally{running.decrementAndGet();synchronized(AgentPool.this){outstanding=Math.max(0,outstanding-1);}notifyState("Агент "+id+" освобождён");}
         });}
