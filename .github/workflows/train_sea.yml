@@ -1,3 +1,4 @@
+# Build configuration: keep desktop module repository declarations in settings.gradle.
 name: JellyAI Sea — Transformer → training → APK
 
 on:
