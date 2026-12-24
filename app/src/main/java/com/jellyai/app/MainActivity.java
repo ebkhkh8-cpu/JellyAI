@@ -983,7 +983,10 @@ public class MainActivity extends Activity {
     private void addMenuRow(LinearLayout parent,String glyph,String title,String subtitle,Runnable action){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(10),dp(12),dp(10));
         row.setBackground(shape(surface,14));
-        IconView icon=new IconView(glyph,accent);
+        View icon;
+        if("pipin".equals(glyph)){
+            ImageView penguin=new ImageView(this);penguin.setImageResource(R.drawable.pipin_pixel_penguin);penguin.setScaleType(ImageView.ScaleType.FIT_CENTER);penguin.setPadding(dp(2),dp(2),dp(2),dp(2));icon=penguin;
+        }else icon=new IconView(glyph,accent);
         row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(38)));
         LinearLayout labels=column();TextView t=text(title,14,textColor);t.setTypeface(null,Typeface.BOLD);
         TextView st=text(subtitle,11,muted);labels.addView(t);labels.addView(st);
