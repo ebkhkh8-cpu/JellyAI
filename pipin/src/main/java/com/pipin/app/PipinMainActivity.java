@@ -203,7 +203,7 @@ public final class PipinMainActivity extends Activity {
         String peer="не подключён";
         try{String p=PairingVault.peerCode(this);if(!p.isEmpty())peer=p;}catch(Exception ignored){}
         new AlertDialog.Builder(this).setTitle("Связь Pipin ↔ JellyAI")
-            .setMessage("Твой код Pipin (скопируй и вставь в JellyAI):\\n\\n"+own+"\\n\\nКод JellyAI: "+peer+"\\n\\nКоды хранятся в зашифрованном файле приватной папки приложения. Обмен кодами сам по себе не передаёт данные и не создаёт сетевое соединение.")
+            .setMessage("Твой код Pipin (скопируй и вставь в JellyAI):\n\n"+own+"\n\nКод JellyAI: "+peer+"\n\nКоды хранятся в зашифрованном файле приватной папки приложения. Обмен кодами сам по себе не передаёт данные и не создаёт сетевое соединение.")
             .setNeutralButton("Копировать код",(d,w)->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(android.content.ClipData.newPlainText("Pipin pairing code",own));Toast.makeText(this,"Код Pipin скопирован",Toast.LENGTH_SHORT).show();})
             .setNegativeButton("Добавить код JellyAI",(d,w)->showAddPeer()).setPositiveButton("Закрыть",null).show();
     }
