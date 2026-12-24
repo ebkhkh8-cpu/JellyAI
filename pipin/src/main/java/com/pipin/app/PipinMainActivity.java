@@ -206,6 +206,26 @@ public final class PipinMainActivity extends Activity {
         }
     }
 
+
+    private void showPairing(){
+        String own;
+        try{own=PairingVault.ownCode(this);}catch(Exception e){Toast.makeText(this,"Не удалось открыть защищённое хранилище: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+        String peer="не подключён";
+        try{String p=PairingVault.peerCode(this);if(!p.isEmpty())peer=p;}catch(Exception ignored){}
+        new AlertDialog.Builder(this).setTitle("Связь Pipin ↔ JellyAI")
+            .setMessage("Твой код Pipin (скопируй и вставь в JellyAI):\\n\\n"+own+"\\n\\nКод JellyAI: "+peer+"\\n\\nКоды хранятся в зашифрованном файле приватной папки приложения. Обмен кодами сам по себе не передаёт данные и не создаёт сетевое соединение.")
+            .setNeutralButton("Копировать код",(d,w)->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cb.setPrimaryClip(android.content.ClipData.newPlainText("Pipin pairing code",own));Toast.makeText(this,"Код Pipin скопирован",Toast.LENGTH_SHORT).show();})
+            .setNegativeButton("Добавить код JellyAI",(d,w)->showAddPeer()).setPositiveButton("Закрыть",null).show();
+    }
+    private void showAddPeer(){
+        EditText input=new EditText(this);input.setSingleLine(false);input.setHint("PAIR1-…");input.setTextSize(14);
+        new AlertDialog.Builder(this).setTitle("Добавить код JellyAI").setMessage("Вставь код, который скопировал в JellyAI.")
+            .setView(input).setNegativeButton("Отмена",null).setPositiveButton("Подключить",(d,w)->{
+                try{PairingVault.addPeer(this,input.getText().toString());Toast.makeText(this,"Код JellyAI сохранён в защищённом хранилище",Toast.LENGTH_LONG).show();}
+                catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+
     private void showSettings(){
         LinearLayout box=column();box.setPadding(dp(22),dp(18),dp(22),dp(10));box.setBackground(shape(CARD,22));
         TextView title=text("Настройки Pipin",21,INK);title.setTypeface(null,Typeface.BOLD);box.addView(title);
@@ -217,7 +237,7 @@ public final class PipinMainActivity extends Activity {
         box.addView(themes);
         Button openChat=new Button(this);openChat.setText("Открыть чат с Pipin");styleSettingsButton(openChat);box.addView(openChat);
         Button openCode=new Button(this);openCode.setText("Открыть Pipin Code");styleSettingsButton(openCode);box.addView(openCode);
-        TextView label=text("Количество агентов: "+configuredAgents,14,INK);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(16);box.addView(label,lp);
+        Button pairing=new Button(this);pairing.setText("Связь с JellyAI · коды");styleSettingsButton(pairing);pairing.setOnClickListener(v->showPairing());box.addView(pairing);\n        TextView label=text("Количество агентов: "+configuredAgents,14,INK);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(16);box.addView(label,lp);
         SeekBar count=new SeekBar(this);count.setMax(14);count.setProgress(configuredAgents-1);count.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));count.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         count.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){configuredAgents=p+1;label.setText("Количество агентов: "+configuredAgents);}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){getSharedPreferences("pipin_settings",0).edit().putInt("agent_count",configuredAgents).apply();if(agentSummary!=null)agentSummary.setText("Агенты · "+configuredAgents+" настроено · готов к работе");}});
         box.addView(count);
