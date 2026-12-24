@@ -23,7 +23,7 @@ def transfer_qkv(destination, source, width_old=384, width_new=448):
         dst = destination[part * width_new:(part + 1) * width_new]
         src = source[part * width_old:(part + 1) * width_old]
         if destination.ndim == 2:
-            dst[:, :width_old].copy_(src)
+            dst[:width_old, :width_old].copy_(src)
         else:
             dst[:width_old].copy_(src)
 
