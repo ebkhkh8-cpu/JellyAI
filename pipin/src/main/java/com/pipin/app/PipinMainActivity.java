@@ -55,7 +55,7 @@ public final class PipinMainActivity extends Activity {
         build();
         agents.setListener((q,r,c,f,last)->runOnUiThread(()->{
             if(agentSummary!=null)agentSummary.setText("Агенты  ·  "+r+" работают  ·  "+q+" в очереди  ·  "+c+" готово  ·  "+f+" ошибок");
-            if(modelStatus!=null)modelStatus.setText(last);
+            if(modelStatus!=null)modelStatus.setText(showAgentNames?last:last.replaceFirst("Агент \\d+ · [^ ]+","Агент"));
         }));
         handler.post(clockTick);
         if(getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT
