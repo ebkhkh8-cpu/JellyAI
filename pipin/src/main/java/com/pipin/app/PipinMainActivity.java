@@ -164,8 +164,15 @@ public final class PipinMainActivity extends Activity {
                 append("user",q);append("assistant","Команды Pipin:\\n/help — список команд\\n/agents — текущее число агентов\\n/agents 1..15 — изменить число агентов\\n/status — состояние модели и очереди\\n/model — используемая модель\\n/time — местное время\\n/settings — настройки Pipin\\n/code — переключить Pipin Code\\n/clear — очистить текущий диалог");
                 return true;
             case "/agents":
+                if(parts.length>1 && "run".equalsIgnoreCase(parts[1])){
+                    String task=q.length()>11?q.substring(11).trim():"";
+                    if(task.isEmpty())task="Проанализируйте последний запрос пользователя и предложите полезные решения.";
+                    append("user",q);int started=agents.summon(task,configuredAgents);
+                    append("assistant",started==0?"Очередь уже заполнена (максимум 15 задач).":"Запущено задач: "+started+". На телефоне одновременно работают максимум две.");
+                    return true;
+                }
                 if(parts.length>1){try{configuredAgents=Math.max(1,Math.min(15,Integer.parseInt(parts[1])));getSharedPreferences("pipin_settings",0).edit().putInt("agent_count",configuredAgents).apply();}catch(Exception ignored){}}
-                append("user",q);append("assistant","Настроено агентов: "+configuredAgents+". Одновременно на телефоне выполняются максимум два задания, остальные ждут в очереди — так меньше нагрузка на память.");
+                append("user",q);append("assistant","Настроено агентов: "+configuredAgents+". Для запуска: /agents run [задача]. Одновременно на телефоне выполняются максимум два задания, остальные ждут в очереди.");
                 return true;
             case "/status":
                 append("user",q);append("assistant","Модель: Sea 1.0, локальная ONNX. Агенты: "+configuredAgents+" в настройке. Параллельных задач: до 2 на телефоне. "+(model.getLastError().isEmpty()?"Последний запуск без ошибки.":"Последняя ошибка: "+model.getLastError()));return true;
