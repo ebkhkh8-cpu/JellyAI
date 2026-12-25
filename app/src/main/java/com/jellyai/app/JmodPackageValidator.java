@@ -106,6 +106,7 @@ public final class JmodPackageValidator {
                 if (config.isEmpty()) throw new IOException("Model contribution requires a config file");
                 JSONObject model = new JSONObject(new String(entries.get(normalizePath(config)), StandardCharsets.UTF_8));
                 String modelFile = normalizePath(model.optString("modelFile", ""));
+                if (!modelFile.toLowerCase(Locale.ROOT).endsWith(".onnx")) throw new IOException("Model file must use the .onnx extension");
                 byte[] weights = entries.get(modelFile);
                 if (weights == null || weights.length < 1024 * 1024 || weights.length > 128L * 1024 * 1024)
                     throw new IOException("Model weights must be a packaged ONNX file between 1 and 128 MiB");
