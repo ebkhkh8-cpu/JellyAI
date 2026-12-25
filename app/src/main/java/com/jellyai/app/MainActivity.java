@@ -218,6 +218,16 @@ public class MainActivity extends Activity {
         String theme=prefs.getString("theme_color","purple");
         accent="blue".equals(theme)?0xff64a9ff:("teal".equals(theme)?0xff55c7b0:("pink".equals(theme)?0xffed91c2:(useLight?0xff9a70e8:0xffb69aff)));
         light=useLight;
+        // A validated JMOD theme overrides only allow-listed palette tokens.
+        JSONObject modTheme=JmodRuntime.activeTheme(this);
+        if(modTheme!=null){
+            bg=JmodRuntime.color(modTheme,"background",bg);
+            surface=JmodRuntime.color(modTheme,"surface",surface);
+            textColor=JmodRuntime.color(modTheme,"text",textColor);
+            muted=JmodRuntime.color(modTheme,"muted",muted);
+            accent=JmodRuntime.color(modTheme,"accent",accent);
+            userBubble=JmodRuntime.color(modTheme,"userBubble",userBubble);
+        }
     }
 
     private void render(){
@@ -246,8 +256,11 @@ public class MainActivity extends Activity {
 
     private void showWelcome(){
         LinearLayout welcome=column();welcome.setGravity(Gravity.CENTER);
-        TextView title=text("С чего начнём?",27,textColor);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
-        TextView subtitle=text("Спроси что-нибудь или прикрепи изображение",14,muted);subtitle.setGravity(Gravity.CENTER);
+        JSONObject uiMod=JmodRuntime.activeUiLayout(this);
+        String welcomeTitle=JmodRuntime.text(uiMod,"welcomeTitle","С чего начнём?");
+        String welcomeSubtitle=JmodRuntime.text(uiMod,"welcomeSubtitle","Спроси что-нибудь или прикрепи изображение");
+        TextView title=text(welcomeTitle,27,textColor);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        TextView subtitle=text(welcomeSubtitle,14,muted);subtitle.setGravity(Gravity.CENTER);
         welcome.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(10);welcome.addView(subtitle,sp);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-1);wp.gravity=Gravity.CENTER;
         contentFrame.addView(welcome,wp);
@@ -279,6 +292,7 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
         View plus=iconButton("paperclip",muted,40,()->pickImage());row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
         composer=new EditText(this);composer.setTextColor(textColor);composer.setHintTextColor(muted);composer.setHint("Написать JellyAI…");
+        composer.setHint(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"composerHint","Написать JellyAI…"));
         composer.setTextSize(16);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
