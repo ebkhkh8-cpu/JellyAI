@@ -17,8 +17,8 @@ import java.util.zip.ZipInputStream;
  */
 public final class JmodPackageValidator {
     public static final String FORMAT = "jellyai.mod.v2";
-    public static final long MAX_ARCHIVE_BYTES = 512L * 1024 * 1024;
-    public static final long MAX_EXPANDED_BYTES = 1024L * 1024 * 1024;
+    public static final long MAX_ARCHIVE_BYTES = 256L * 1024 * 1024;
+    public static final long MAX_EXPANDED_BYTES = 256L * 1024 * 1024;
     public static final int MAX_ENTRIES = 256;
     private static final Set<String> ROOT_KEYS = set("format","id","name","version",
             "description","minJellyVersion","contributions","files","permissions");
@@ -56,6 +56,7 @@ public final class JmodPackageValidator {
                 int n;
                 while ((n = zip.read(buffer)) != -1) {
                     expanded += n;
+                    if (out.size() + n > 128L * 1024 * 1024) throw new IOException("JMOD entry is too large");
                     if (expanded > MAX_EXPANDED_BYTES) throw new IOException("Expanded JMOD is too large");
                     out.write(buffer, 0, n);
                 }
