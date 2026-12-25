@@ -61,10 +61,12 @@ public final class JellySeaTransformerGenerator {
             String modePrefix=JmodRuntime.modePromptPrefix(context,modeId);
             String userPrompt=(modePrefix.isEmpty()?"":modePrefix+"\n")+(code?"Режим: обсуждение программирования. Ты компактная модель. Не выдумывай несуществующие результаты. Если не знаешь ответ, честно скажи об этом и задай уточняющий вопрос. Запрос: ":"")+prompt.trim();
             String prefix=chat.toString()+"<|user|> "+userPrompt+" <|end|>\n<|assistant|>";
+            int contextLimit=selectedConfig==null?MAX_CONTEXT:selectedConfig.optInt("maxContext",MAX_CONTEXT);
+            contextLimit=Math.max(16,Math.min(MAX_CONTEXT,contextLimit));
             int[] encoded=tokenizer.encode(prefix);
             if(encoded.length==0){lastError="Токенизатор не смог обработать запрос.";return null;}
             ArrayList<Integer> ids=new ArrayList<>();
-            for(int i=Math.max(0,encoded.length-MAX_CONTEXT);i<encoded.length;i++)ids.add(encoded[i]);
+            for(int i=Math.max(0,encoded.length-contextLimit);i<encoded.length;i++)ids.add(encoded[i]);
             OrtEnvironment env=OrtEnvironment.getEnvironment();options=new OrtSession.SessionOptions();
             options.setIntraOpNumThreads(Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors())));
             options.setInterOpNumThreads(1);
@@ -85,7 +87,7 @@ public final class JellySeaTransformerGenerator {
                 int next=sample(nextLogits,random,ids,tokenizer);
                 if(next==tokenizer.endId())break;
                 output.add(next);ids.add(next);
-                if(ids.size()>MAX_CONTEXT)ids.remove(0);
+                if(ids.size()>contextLimit)ids.remove(0);
                 if(output.size()>=24&&hasRepeatedTail(output,6,2))break;
                 if(step%24==23)report(listener,"Генерирую ответ","Создано токенов: "+(step+1));
             }
