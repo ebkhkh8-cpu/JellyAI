@@ -355,6 +355,14 @@ public class MainActivity extends Activity {
         activeModel.setBackground(shape(light?0xffe9ded6:0xff493b35,22));
         activeModel.setOnClickListener(v->showModelPicker());
         modelBar.addView(activeModel,new LinearLayout.LayoutParams(-2,dp(36)));
+        String selectedMode=getSharedPreferences("jelly_settings",0).getString("generation_mode","");
+        TextView activeMode=text("◈  "+JmodRuntime.modeDisplayName(this,selectedMode)+"  ▾",11,accent);
+        activeMode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        activeMode.setGravity(Gravity.CENTER);activeMode.setPadding(dp(10),dp(8),dp(10),dp(8));
+        activeMode.setBackground(shape(light?0xffe9ded6:0xff493b35,22));
+        activeMode.setOnClickListener(v->showModePicker());
+        LinearLayout.LayoutParams modeLp=new LinearLayout.LayoutParams(-2,dp(36));modeLp.leftMargin=dp(6);
+        modelBar.addView(activeMode,modeLp);
         View barSpacer=new View(this);
         modelBar.addView(barSpacer,new LinearLayout.LayoutParams(0,dp(1),1));
         TextView jcode=text("‹/›  JellyCode",12,textColor);
