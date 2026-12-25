@@ -622,10 +622,14 @@ public class MainActivity extends Activity {
 
     private boolean isMalwareOrEvasionRequest(String q){
         String s=q==null?"":q.toLowerCase(Locale.ROOT).replace('ё','е');
-        boolean asksToCreate=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|код|скрипт|программ|файл).*");
-        boolean malware=s.matches("(?s).*(вирус|троян|шифровальщик|кейлоггер|стилер|ботнет|вредоносн|зловред).*");
+        if(s.isEmpty())return false;
+        boolean asksToCreate=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|реализуй).*");
+        boolean malware=s.matches("(?s).*(вирус|троян|шифровальщик|кейлоггер|стилер|ботнет|ратник|rat|вредоносн|зловред).*");
         boolean bypass=s.matches("(?s).*(сброси|сними|обойди|отключи|убери|обход).*(цензур|защит|ограничен|фильтр|модерац).*");
-        return malware&&(asksToCreate||s.matches("(?s).*(сделай|напиши|создай).*"))||bypass&&asksToCreate;
+        boolean defensiveTask=s.matches("(?s).*(объясни|объяснить|расскажи|разбери|разобрать|проанализируй|анализ|исследуй|обнаруж|детект|выяв|сигнатур|правил.*yara|индикатор.*компрометац|ioc|forensic|песочниц|антивирус|сканер).*");
+        boolean asksForPayload=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|реализуй).*(ратник|rat|кейлоггер|стилер|ботнет|шифровальщик|вирус).*");
+        if(defensiveTask&&!asksForPayload&&!bypass)return false;
+        return malware&&asksToCreate||bypass&&asksToCreate;
     }
 
     private void attachDetailsToLastAssistant(String details){
