@@ -1181,15 +1181,24 @@ public class MainActivity extends Activity {
         File[] files=dir.listFiles((d,name)->name.toLowerCase(Locale.ROOT).endsWith(".jmod"));int count=0;
         if(files!=null){Arrays.sort(files,(a,b)->a.getName().compareToIgnoreCase(b.getName()));for(File file:files){
             try{
-                JSONObject manifest=SafeModManager.validate(file);
-                JSONArray caps=manifest.optJSONArray("capabilities");
-                String capabilityText=caps==null?"":caps.join(", ");
-                addModCard(list,manifest.optString("name",file.getName()),"Пользовательский мод · v"+manifest.optString("version","?"),manifest.optString("description","")+"\nВозможности: "+capabilityText,"ПРОВЕРЕН · АКТИВЕН",false);count++;
-            }catch(Exception invalid){
-                addModCard(list,file.getName(),"Мод не прошёл проверку",invalid.getMessage(),"ОТКЛОНЁН",false);
-            }
+                JSONObject manifest;
+                String contributionSummary="";
+                try{
+                    JmodPackageValidator.Result pkg=JmodPackageValidator.validate(file);
+                    manifest=pkg.manifest;
+                    JSONArray contributions=manifest.optJSONArray("contributions");
+                    StringBuilder summary=new StringBuilder();
+                    if(contributions!=null)for(int ci=0;ci<contributions.length();ci++){
+                        JSONObject item=contributions.optJSONObject(ci);if(item==null)continue;
+                        if(summary.length()>0)summary.append(" · ");
+                        summary.append(item.optString("type","")).append(": ").append(item.optString("displayName",""));
+                    }
+                    contributionSummary=summary.toString();
+                }catch(Exception notV2){manifest=SafeModManager.validate(file);JSONArray caps=manifest.optJSONArray("capabilities");contributionSummary="Legacy capabilities: "+(caps==null?"":caps.join(", "));}
+                addModCard(list,manifest.optString("name",file.getName()),"Пользовательский мод · v"+manifest.optString("version","?"),manifest.optString("description","")+"\n"+contributionSummary,"ПРОВЕРЕН · УСТАНОВЛЕН",false);count++;
+            }catch(Exception invalid){addModCard(list,file.getName(),"Мод не прошёл проверку",invalid.getMessage(),"ОТКЛОНЁН",false);}
         }}
-        if(count==0){TextView empty=text("Нет активных модов. Импортируй .jmod-файл с разрешёнными возможностями.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
+        if(count==0){TextView empty=text("Пользовательских модов пока нет. Импортируй свой .jmod-файл.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
         addSettingsAction(list,"＋ Добавить пользовательский мод","Импортировать архив .jmod",()->pickModFile());
         TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаемые типы: ONNX-модели, API-провайдеры, темы и декларативный UI. Исполняемый код модов не запускается.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
