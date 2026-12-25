@@ -2,7 +2,7 @@ name: Build JellyAI APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "jmod-extensible-runtime" ]
   workflow_dispatch:
 
 permissions:
