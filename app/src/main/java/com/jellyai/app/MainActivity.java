@@ -381,6 +381,11 @@ public class MainActivity extends Activity {
         final int previousScrollY=scroll==null?0:scroll.getScrollY();
         final boolean shouldGoBottom=scrollToBottomAfterRender;
         scrollToBottomAfterRender=false;
+        JSONObject uiLayout=JmodRuntime.activeUiLayout(this);
+        int bubbleRadius=JmodRuntime.integer(uiLayout,"messageBubbleRadiusDp",20,8,32);
+        int messageTextSize=JmodRuntime.integer(uiLayout,"messageTextSizeSp",16,13,22);
+        int messageSpacing=JmodRuntime.integer(uiLayout,"messageSpacingDp",5,0,16);
+        int messagePadding=JmodRuntime.integer(uiLayout,"messagePaddingDp",14,8,24);
         messageList.removeAllViews();JSONArray a=currentMessages();
         for(int i=0;i<a.length();i++){
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
@@ -410,7 +415,7 @@ public class MainActivity extends Activity {
             }
 
             LinearLayout line=new LinearLayout(this);line.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
-            LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:surface,20));
+            LinearLayout bubble=column();bubble.setPadding(dp(messagePadding),dp(11),dp(messagePadding),dp(11));bubble.setBackground(shape(user?userBubble:surface,bubbleRadius));
             String image=m.optString("image","");
             if(!image.isEmpty()){
                 try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(240),dp(210)));}catch(Exception ignored){}
@@ -420,12 +425,12 @@ public class MainActivity extends Activity {
                 try{VideoView vv=new VideoView(this);vv.setVideoURI(Uri.parse(video));vv.setMediaController(new android.widget.MediaController(this));bubble.addView(vv,new LinearLayout.LayoutParams(dp(250),dp(220)));vv.setOnPreparedListener(mp->{mp.setLooping(true);vv.start();});}catch(Exception ignored){}
             }
             String body=m.optString("text","");if(!body.isEmpty()){
-                TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
+                TextView bodyView=text(body,messageTextSize,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
                 if(user&&getSharedPreferences("jelly_settings",0).getBoolean("aiteach_learn_from_chat",false)){
                     TextView grammar=text("Aa  Исправить текст и обучить AiTeach",11,accent);grammar.setPadding(0,dp(8),0,0);grammar.setOnClickListener(v->showGrammarCorrectionDialog(body));bubble.addView(grammar);
                 }
             }
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(messageSpacing),user?0:dp(45),dp(messageSpacing));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
         if(imageAnalyzing||searching||imageGenerating||videoGenerating){
