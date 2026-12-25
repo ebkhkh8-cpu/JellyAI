@@ -1,0 +1,1 @@
+Pipin Code redesign: monochrome terminal UI, large existing pixel penguin mascot, agent status column, left-aligned chat transcript, and > prompt. JellyCode retains its existing jellyfish pixel asset.

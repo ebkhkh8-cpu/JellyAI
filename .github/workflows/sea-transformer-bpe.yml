@@ -1,0 +1,32 @@
+name: JellyAI Sea Transformer BPE Prototype
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: Training steps
+        required: true
+        default: "300"
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install training dependencies
+        run: python -m pip install --upgrade pip && python -m pip install --no-cache-dir torch tokenizers onnx
+      - name: Train BPE tokenizer and causal Transformer from scratch
+        run: python training/sea_transformer_bpe.py --steps "${{ inputs.steps }}"
+      - name: Upload experimental model bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: JellyAI-Sea-Transformer-BPE-prototype
+          path: training/output/sea_transformer/
+          if-no-files-found: error

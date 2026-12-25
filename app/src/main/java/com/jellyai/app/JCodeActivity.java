@@ -22,7 +22,7 @@ import org.json.JSONObject;
 
 /** JellyCode terminal-style workspace. */
 public class JCodeActivity extends Activity {
-    private static final int BG=0xff050505, PANEL=0xff111214, FG=0xffeeeeee, MUTED=0xff888b91, PURPLE=0xffa78bfa, GREEN=0xffa6e3a1;
+    private static final int BG=0xff050505, PANEL=0xff111214, FG=0xffeeeeee, MUTED=0xff888b91, PURPLE=0xffeeeeee, GREEN=0xffffffff;
     private EditText prompt;
     private LinearLayout transcript;
     private ScrollView scroll;
@@ -35,7 +35,7 @@ public class JCodeActivity extends Activity {
     private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     private TextView label(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;}
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private Button button(String value){Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(13);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff6d4ac7));return b;}
+    private Button button(String value){Button b=new Button(this);b.setText(value);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setTextSize(13);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffeeeeee));return b;}
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -56,7 +56,7 @@ public class JCodeActivity extends Activity {
         header.addView(mascot,new LinearLayout.LayoutParams(dp(62),dp(62)));
         TextView title=label("JellyCode",17,FG);title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
         LinearLayout.LayoutParams titleLp=new LinearLayout.LayoutParams(0,-2,1);titleLp.leftMargin=dp(8);header.addView(title,titleLp);
-        modelLabel=label("JellyCode · Sea 1.0  ▾",12,PURPLE);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
+        modelLabel=label("JellyCode · Sea 1.0  ▾",12,FG);modelLabel.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);modelLabel.setPadding(dp(10),dp(8),dp(10),dp(8));modelLabel.setBackground(shape(PANEL,10));
         modelLabel.setOnClickListener(v->showModelInfo());header.addView(modelLabel);
         root.addView(header,new LinearLayout.LayoutParams(-1,dp(66)));
         LinearLayout modes=new LinearLayout(this);modes.setGravity(Gravity.CENTER_VERTICAL);modes.setPadding(dp(2),dp(3),dp(2),dp(5));
@@ -72,7 +72,7 @@ public class JCodeActivity extends Activity {
         });
         modes.addView(thinking,new LinearLayout.LayoutParams(dp(125),dp(40)));
         CheckBox searchToggle=new CheckBox(this);searchToggle.setText("Поиск");searchToggle.setTextColor(MUTED);
-        searchToggle.setTextSize(12);searchToggle.setButtonTintList(android.content.res.ColorStateList.valueOf(PURPLE));
+        searchToggle.setTextSize(12);searchToggle.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         searchToggle.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("search_mode",false));
         searchToggle.setOnCheckedChangeListener((b,v)->getSharedPreferences("jelly_settings",0).edit().putBoolean("search_mode",v).apply());
         modes.addView(searchToggle,new LinearLayout.LayoutParams(-2,dp(40)));
@@ -92,7 +92,7 @@ public class JCodeActivity extends Activity {
 
         LinearLayout inputPanel=column();inputPanel.setPadding(dp(8),dp(6),dp(8),dp(6));inputPanel.setBackground(shape(PANEL,13));
         LinearLayout inputRow=new LinearLayout(this);inputRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView promptMark=label(">",18,GREEN);promptMark.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);promptMark.setPadding(dp(5),0,dp(8),0);inputRow.addView(promptMark);
+        TextView promptMark=label(">",18,Color.WHITE);promptMark.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);promptMark.setPadding(dp(5),0,dp(8),0);inputRow.addView(promptMark);
         prompt=new EditText(this);prompt.setTextColor(FG);prompt.setHintTextColor(0xff777982);prompt.setHint("Напиши команду или сообщение…");
         prompt.setTextSize(14);prompt.setTypeface(Typeface.MONOSPACE);prompt.setSingleLine(false);prompt.setMinLines(1);prompt.setMaxLines(4);
         prompt.setPadding(dp(4),dp(8),dp(4),dp(8));prompt.setBackgroundColor(Color.TRANSPARENT);prompt.setImeOptions(EditorInfo.IME_ACTION_SEND);
@@ -111,7 +111,7 @@ public class JCodeActivity extends Activity {
     }
 
     private JSONArray loadExamples(){try{return new JSONArray(getSharedPreferences("jellycode_training",0).getString("examples","[]"));}catch(Exception e){return new JSONArray();}}
-    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode использует ту же локальную JellyAI Sea 1.0, что и основной чат. Это экспериментальная небольшая GRU-модель, а не отдельная специализированная модель для кода. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском.").setPositiveButton("ОК",null).show();}
+    private void showModelInfo(){new AlertDialog.Builder(this).setTitle("Модель JellyCode").setMessage("JellyCode использует ту же локальную JellyAI Sea 1.0, что и основной чат. Это общая локальная причинная Transformer-модель с BPE-токенизатором. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском. Она может ошибаться и выдавать неполные фрагменты — проверяй результат перед запуском.").setPositiveButton("ОК",null).show();}
 
     private void send(){
         if(prompt==null)return;
@@ -122,7 +122,7 @@ public class JCodeActivity extends Activity {
         String level=getSharedPreferences("jelly_settings",0).getString("reasoning_level","normal");
         addTerminalLine("system","Запускаю общую JellyAI Sea 1.0 · режим "+("deep".equals(level)?"глубокий":("fast".equals(level)?"быстрый":"обычный"))+"…");
         new Thread(()->{
-            JellySeaTextGenerator generator=new JellySeaTextGenerator(this);
+            JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
             String answer=codeTask?generator.generateCode(q):generator.generate(q);
             String error=generator.getLastError();
             runOnUiThread(()->{
