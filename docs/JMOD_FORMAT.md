@@ -59,6 +59,37 @@ DeepSeek.jmod
 
 Contribution types are versioned and explicit: `model_provider`, `onnx_model`, `theme`, and `ui_layout`. Unknown contribution types must be rejected, not silently executed.
 
+### Theme contribution config
+
+A `theme` contribution points to a UTF-8 JSON file. Only these palette tokens are read; invalid values fall back to JellyAI's current palette:
+
+```json
+{
+  "background": "#171719",
+  "surface": "#29292e",
+  "text": "#ececf0",
+  "muted": "#a7a7b0",
+  "accent": "#b69aff",
+  "userBubble": "#34343b"
+}
+```
+
+Colors must be six-digit RGB or eight-digit ARGB hex strings. The first valid enabled theme in alphabetical mod-folder order is currently applied.
+
+### UI layout contribution config
+
+A `ui_layout` contribution points to a UTF-8 JSON file. JellyAI reads only these bounded text labels:
+
+```json
+{
+  "welcomeTitle": "Привет из моей темы",
+  "welcomeSubtitle": "Мой пользовательский интерфейс",
+  "composerHint": "Написать JellyAI…"
+}
+```
+
+This changes existing native UI text only. It cannot inject views, code, scripts, URLs, or arbitrary Android actions. The first valid enabled layout in alphabetical mod-folder order is applied.
+
 ## Security and compatibility requirements
 
 - Never execute Java, DEX, native libraries, JavaScript, shell scripts, or reflection from a mod.
