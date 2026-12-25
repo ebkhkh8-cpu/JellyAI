@@ -123,7 +123,7 @@ public final class JmodPackageValidator {
                 JSONObject mode = new JSONObject(new String(entries.get(normalizePath(config)), StandardCharsets.UTF_8));
                 String style = mode.optString("style", "neutral");
                 int output = mode.optInt("maxNewTokens", 384);
-                if (!set("neutral","concise","creative","study","formal","code","brainstorm").contains(style) || output < 16 || output > 384)
+                if (!set("neutral","concise","creative","study","formal","code","brainstorm","direct","security_research").contains(style) || output < 16 || output > 384)
                     throw new IOException("Mode profile settings exceed supported limits");
                 Iterator<String> modeKeys = mode.keys();
                 Set<String> allowedModeKeys = set("style","maxNewTokens","description");
