@@ -2,11 +2,14 @@ name: Build JellyAI APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "jmod-extensible-runtime" ]
+  pull_request:
+    branches: [ "sea-transformer-bpe-prototype" ]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -14,6 +17,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: Restore trained Sea model and tokenizer
+        uses: actions/download-artifact@v4
+        with:
+          name: sea-trained-model
+          repository: ${{ github.repository }}
+          run-id: 51861604092
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: /tmp/sea-trained-model
+      - name: Install model assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/models
+          test -s /tmp/sea-trained-model/jelly_sea.onnx
+          test -s /tmp/sea-trained-model/tokenizer.json
+          cp /tmp/sea-trained-model/jelly_sea.onnx app/src/main/assets/models/jelly_sea.onnx
+          cp /tmp/sea-trained-model/tokenizer.json app/src/main/assets/models/tokenizer.json
+          echo "Restored ONNX bytes: $(stat -c%s app/src/main/assets/models/jelly_sea.onnx)"
+          echo "Restored tokenizer bytes: $(stat -c%s app/src/main/assets/models/tokenizer.json)"
       - name: Set up Java
         uses: actions/setup-java@v5
         with:

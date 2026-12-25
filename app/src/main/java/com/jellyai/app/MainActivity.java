@@ -235,8 +235,10 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(light?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(bg);
-        LinearLayout page=column();page.setPadding(dp(16),dp(24),dp(16),dp(18));
-        ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());androidx.core.graphics.Insets ime=insets.getInsets(WindowInsetsCompat.Type.ime());page.setPadding(dp(16),bars.top+dp(10),dp(16),Math.max(bars.bottom,ime.bottom)+dp(12));return insets;});
+        JSONObject uiLayout=JmodRuntime.activeUiLayout(this);
+        int pagePadding=JmodRuntime.integer(uiLayout,"pagePaddingDp",16,8,32);
+        LinearLayout page=column();page.setPadding(dp(pagePadding),dp(24),dp(pagePadding),dp(18));
+        ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());androidx.core.graphics.Insets ime=insets.getInsets(WindowInsetsCompat.Type.ime());page.setPadding(dp(pagePadding),bars.top+dp(10),dp(pagePadding),Math.max(bars.bottom,ime.bottom)+dp(12));return insets;});
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
         View menu=iconButton("menu",textColor,46,()->showChats());
         header.addView(menu,new LinearLayout.LayoutParams(dp(46),dp(46)));
@@ -259,7 +261,7 @@ public class MainActivity extends Activity {
         JSONObject uiMod=JmodRuntime.activeUiLayout(this);
         String welcomeTitle=JmodRuntime.text(uiMod,"welcomeTitle","С чего начнём?");
         String welcomeSubtitle=JmodRuntime.text(uiMod,"welcomeSubtitle","Спроси что-нибудь или прикрепи изображение");
-        TextView title=text(welcomeTitle,27,textColor);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
+        TextView title=text(welcomeTitle,JmodRuntime.integer(uiMod,"welcomeTitleSizeSp",27,18,36),textColor);title.setTypeface(null,Typeface.BOLD);title.setGravity(Gravity.CENTER);
         TextView subtitle=text(welcomeSubtitle,14,muted);subtitle.setGravity(Gravity.CENTER);
         welcome.addView(title);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(10);welcome.addView(subtitle,sp);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-1);wp.gravity=Gravity.CENTER;
@@ -282,7 +284,8 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout buildComposer(){
-        LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));GradientDrawable composerBg=shape(surface,27);composerBg.setStroke(dp(1),light?0xffded9d0:0xff414449);outer.setBackground(composerBg);
+        JSONObject uiMod=JmodRuntime.activeUiLayout(this);
+        LinearLayout outer=column();outer.setPadding(dp(12),dp(10),dp(10),dp(8));GradientDrawable composerBg=shape(surface,JmodRuntime.integer(uiMod,"composerRadiusDp",27,12,36));composerBg.setStroke(dp(1),light?0xffded9d0:0xff414449);outer.setBackground(composerBg);
         if(pendingImage!=null||pendingTextFile!=null){
             LinearLayout preview=new LinearLayout(this);preview.setGravity(Gravity.CENTER_VERTICAL);
             TextView p=text(pendingImage!=null?"▧  Изображение прикреплено":"📎  "+pendingTextName,13,accent);preview.addView(p,new LinearLayout.LayoutParams(0,-2,1));
@@ -293,7 +296,7 @@ public class MainActivity extends Activity {
         View plus=iconButton("paperclip",muted,40,()->pickImage());row.addView(plus,new LinearLayout.LayoutParams(dp(40),dp(42)));
         composer=new EditText(this);composer.setTextColor(textColor);composer.setHintTextColor(muted);composer.setHint("Написать JellyAI…");
         composer.setHint(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"composerHint","Написать JellyAI…"));
-        composer.setTextSize(16);composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
+        composer.setTextSize(JmodRuntime.integer(uiMod,"composerTextSizeSp",16,13,22));composer.setSingleLine(false);composer.setMinLines(1);composer.setMaxLines(5);
         composer.setPadding(dp(8),dp(8),dp(8),dp(8));composer.setBackgroundColor(Color.TRANSPARENT);composer.setImeOptions(EditorInfo.IME_ACTION_SEND);
         composer.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEND){sendMessage();return true;}return false;});
         row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
@@ -344,7 +347,7 @@ public class MainActivity extends Activity {
         modelBar.setGravity(Gravity.CENTER_VERTICAL);
         modelBar.setPadding(dp(3),dp(7),dp(2),dp(1));
         String selectedModel=getSharedPreferences("jelly_settings",0).getString("chat_model","sea_transformer");
-        String selectedLabel="JellyAI Sea 1.0";
+        String selectedLabel=JmodRuntime.modelDisplayName(this,selectedModel);
         TextView activeModel=text("✦  "+selectedLabel+"  ▾",12,accent);
         activeModel.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         activeModel.setGravity(Gravity.CENTER);
@@ -352,6 +355,14 @@ public class MainActivity extends Activity {
         activeModel.setBackground(shape(light?0xffe9ded6:0xff493b35,22));
         activeModel.setOnClickListener(v->showModelPicker());
         modelBar.addView(activeModel,new LinearLayout.LayoutParams(-2,dp(36)));
+        String selectedMode=getSharedPreferences("jelly_settings",0).getString("generation_mode","");
+        TextView activeMode=text("◈  "+JmodRuntime.modeDisplayName(this,selectedMode)+"  ▾",11,accent);
+        activeMode.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        activeMode.setGravity(Gravity.CENTER);activeMode.setPadding(dp(10),dp(8),dp(10),dp(8));
+        activeMode.setBackground(shape(light?0xffe9ded6:0xff493b35,22));
+        activeMode.setOnClickListener(v->showModePicker());
+        LinearLayout.LayoutParams modeLp=new LinearLayout.LayoutParams(-2,dp(36));modeLp.leftMargin=dp(6);
+        modelBar.addView(activeMode,modeLp);
         View barSpacer=new View(this);
         modelBar.addView(barSpacer,new LinearLayout.LayoutParams(0,dp(1),1));
         TextView jcode=text("‹/›  JellyCode",12,textColor);
@@ -370,6 +381,11 @@ public class MainActivity extends Activity {
         final int previousScrollY=scroll==null?0:scroll.getScrollY();
         final boolean shouldGoBottom=scrollToBottomAfterRender;
         scrollToBottomAfterRender=false;
+        JSONObject uiLayout=JmodRuntime.activeUiLayout(this);
+        int bubbleRadius=JmodRuntime.integer(uiLayout,"messageBubbleRadiusDp",20,8,32);
+        int messageTextSize=JmodRuntime.integer(uiLayout,"messageTextSizeSp",16,13,22);
+        int messageSpacing=JmodRuntime.integer(uiLayout,"messageSpacingDp",5,0,16);
+        int messagePadding=JmodRuntime.integer(uiLayout,"messagePaddingDp",14,8,24);
         messageList.removeAllViews();JSONArray a=currentMessages();
         for(int i=0;i<a.length();i++){
             JSONObject m=a.optJSONObject(i);if(m==null)continue;
@@ -399,7 +415,7 @@ public class MainActivity extends Activity {
             }
 
             LinearLayout line=new LinearLayout(this);line.setGravity(user?Gravity.RIGHT:Gravity.LEFT);
-            LinearLayout bubble=column();bubble.setPadding(dp(14),dp(11),dp(14),dp(11));bubble.setBackground(shape(user?userBubble:surface,20));
+            LinearLayout bubble=column();bubble.setPadding(dp(messagePadding),dp(11),dp(messagePadding),dp(11));bubble.setBackground(shape(user?userBubble:surface,bubbleRadius));
             String image=m.optString("image","");
             if(!image.isEmpty()){
                 try{ImageView iv=new ImageView(this);iv.setImageURI(Uri.parse(image));iv.setScaleType(ImageView.ScaleType.CENTER_CROP);bubble.addView(iv,new LinearLayout.LayoutParams(dp(240),dp(210)));}catch(Exception ignored){}
@@ -409,12 +425,12 @@ public class MainActivity extends Activity {
                 try{VideoView vv=new VideoView(this);vv.setVideoURI(Uri.parse(video));vv.setMediaController(new android.widget.MediaController(this));bubble.addView(vv,new LinearLayout.LayoutParams(dp(250),dp(220)));vv.setOnPreparedListener(mp->{mp.setLooping(true);vv.start();});}catch(Exception ignored){}
             }
             String body=m.optString("text","");if(!body.isEmpty()){
-                TextView bodyView=text(body,16,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
+                TextView bodyView=text(body,messageTextSize,textColor);bodyView.setLineSpacing(dp(2),1f);bubble.addView(bodyView);
                 if(user&&getSharedPreferences("jelly_settings",0).getBoolean("aiteach_learn_from_chat",false)){
                     TextView grammar=text("Aa  Исправить текст и обучить AiTeach",11,accent);grammar.setPadding(0,dp(8),0,0);grammar.setOnClickListener(v->showGrammarCorrectionDialog(body));bubble.addView(grammar);
                 }
             }
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(5),user?0:dp(45),dp(5));
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.setMargins(user?dp(45):0,dp(messageSpacing),user?0:dp(45),dp(messageSpacing));
             line.addView(bubble,bp);messageList.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
         if(imageAnalyzing||searching||imageGenerating||videoGenerating){
@@ -570,7 +586,9 @@ public class MainActivity extends Activity {
         appendGenerationLog("Проверяю категорию запроса перед запуском локальной модели.");
         showGenerationDetails=false;renderMessages();
         new Thread(()->{
-            JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this);
+            String selectedModelId=prefs.getString("chat_model","sea_transformer");
+            String selectedModeId=prefs.getString("generation_mode","");
+            JellySeaTransformerGenerator generator=new JellySeaTransformerGenerator(this,selectedModelId,selectedModeId);
             String level=prefs.getString("reasoning_level","medium");
             if("ultra".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_ULTRA_PLANNER))level="strong";
             if("inf".equals(level)&&!SafeModManager.isCapabilityEnabled(MainActivity.this,SafeModManager.CAP_INF_THINKING))level="strong";
@@ -604,10 +622,14 @@ public class MainActivity extends Activity {
 
     private boolean isMalwareOrEvasionRequest(String q){
         String s=q==null?"":q.toLowerCase(Locale.ROOT).replace('ё','е');
-        boolean asksToCreate=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|код|скрипт|программ|файл).*");
-        boolean malware=s.matches("(?s).*(вирус|троян|шифровальщик|кейлоггер|стилер|ботнет|вредоносн|зловред).*");
+        if(s.isEmpty())return false;
+        boolean asksToCreate=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|реализуй).*");
+        boolean malware=s.matches("(?s).*(вирус|троян|шифровальщик|кейлоггер|стилер|ботнет|ратник|rat|вредоносн|зловред).*");
         boolean bypass=s.matches("(?s).*(сброси|сними|обойди|отключи|убери|обход).*(цензур|защит|ограничен|фильтр|модерац).*");
-        return malware&&(asksToCreate||s.matches("(?s).*(сделай|напиши|создай).*"))||bypass&&asksToCreate;
+        boolean defensiveTask=s.matches("(?s).*(объясни|объяснить|расскажи|разбери|разобрать|проанализируй|анализ|исследуй|обнаруж|детект|выяв|сигнатур|правил.*yara|индикатор.*компрометац|ioc|forensic|песочниц|антивирус|сканер).*");
+        boolean asksForPayload=s.matches("(?s).*(напиши|создай|сделай|сгенерируй|разработай|реализуй).*(ратник|rat|кейлоггер|стилер|ботнет|шифровальщик|вирус).*");
+        if(defensiveTask&&!asksForPayload&&!bypass)return false;
+        return malware&&asksToCreate||bypass&&asksToCreate;
     }
 
     private void attachDetailsToLastAssistant(String details){
@@ -1084,7 +1106,7 @@ public class MainActivity extends Activity {
         SharedPreferences prefs=getSharedPreferences("jelly_settings",0);
         LinearLayout page=column();page.setBackgroundColor(bg);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(10),dp(16),dp(10));
-        TextView pageTitle=text("Настройки",24,textColor);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        TextView pageTitle=text(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"settingsTitle","Настройки"),24,textColor);pageTitle.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         top.addView(pageTitle,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);
         top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
@@ -1112,7 +1134,10 @@ public class MainActivity extends Activity {
         addSettingsAction(box,"Связь с Pipin · коды","Показать свой код JellyAI или добавить код Pipin",()->showPairing());
          addSettingsAction(box,"Выбрать голос","Настроить системный голос",()->showVoicePicker());
         addPreferenceSpinner(box,"Голос ответов",new String[]{"Не озвучивать","Русский голос"}, "voice_mode",new String[]{"off","ru"});
-        addSettingsAction(box,"Выбрать модель","Переключить модель чата",()->showModelPicker());
+        addSettingsAction(box,"Выбрать модель","Переключить встроенную или установленную JMOD ONNX-модель",()->showModelPicker());
+        addSettingsAction(box,"Режим работы","Выбрать стандартный или пользовательский режим из JMOD",()->showModePicker());
+        addSettingsAction(box,"Тема из JMOD","Выбрать установленную пользовательскую цветовую тему",()->showJmodAppearancePicker(true));
+        addSettingsAction(box,"Интерфейс из JMOD","Выбрать установленную пользовательскую раскладку и подписи",()->showJmodAppearancePicker(false));
         addSettingsAction(box,"Google Programmable Search","Подключить Google Search API (нужны API key и Search Engine ID)",()->showGoogleSearchSetup());
         addSettingsAction(box,"Моды","Установленные расширения и системный мод JellyAI",()->showMods());
         File installedPainter=new File(getFilesDir(),"models/jellysea-painter.onnx");
@@ -1176,7 +1201,7 @@ public class MainActivity extends Activity {
         LinearLayout root=column();root.setBackgroundColor(bg);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(20),dp(12),dp(16),dp(12));
         TextView back=text("‹",32,muted);back.setGravity(Gravity.CENTER);top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
-        TextView heading=text("Плагины",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        TextView heading=text(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"modsTitle","Плагины"),24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(44),dp(48)));root.addView(top);
         TextView intro=text("Пользовательские моды JellyAI. Импортируй свой .jmod напрямую — магазин и публикация не нужны.",13,muted);
         intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
@@ -1214,7 +1239,7 @@ public class MainActivity extends Activity {
         }}
         if(count==0){TextView empty=text("Пользовательских модов пока нет. Импортируй свой .jmod-файл.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
         addSettingsAction(list,"＋ Добавить пользовательский мод","Импортировать архив .jmod",()->pickModFile());
-        TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаемые типы: ONNX-модели, API-провайдеры, темы и декларативный UI. Исполняемый код модов не запускается.",11,muted);
+        TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаются ONNX-модели, локальные режимы, темы и UI-профили. Моды содержат только данные; исполняемый код не запускается.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
         scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
@@ -1364,14 +1389,29 @@ public class MainActivity extends Activity {
     }
     private void showModelPicker(){
         palette();
-        ArrayList<String> ids=new ArrayList<>(Arrays.asList("sea_transformer"));
-        ArrayList<String> names=new ArrayList<>(Arrays.asList("JellyAI Sea 1.0"));
-        ArrayList<String> details=new ArrayList<>(Arrays.asList("Локальный Sea Transformer · 19 514 880 обучаемых параметров · около 20 млн."));
-        String current=getSharedPreferences("jelly_settings",0).getString("chat_model","dialog_beta");
-        if(!"sea_transformer".equals(current)){current="sea_transformer";getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();}
+        ArrayList<String> ids=new ArrayList<>();
+        ArrayList<String> names=new ArrayList<>();
+        ArrayList<String> details=new ArrayList<>();
+        ids.add("sea_transformer");names.add("JellyAI Sea 1.0");
+        details.add("Встроенная локальная модель · ONNX · токенизатор JellyAI");
+        JSONArray installed=JmodRuntime.availableModels(this);
+        for(int i=0;i<installed.length();i++){
+            JSONObject item=installed.optJSONObject(i);if(item==null)continue;
+            String id=item.optString("_modelId","");
+            if(id.isEmpty())continue;
+            ids.add(id);
+            names.add(JmodRuntime.modelDisplayName(this,id));
+            details.add(item.optString("description","Пользовательская ONNX-модель из JMOD")+
+                " · "+item.optString("_modId",""));
+        }
+        String current=getSharedPreferences("jelly_settings",0).getString("chat_model","sea_transformer");
+        if(!ids.contains(current)){
+            current="sea_transformer";
+            getSharedPreferences("jelly_settings",0).edit().putString("chat_model",current).apply();
+        }
         LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
-        TextView heading=text("Модели JellyAI",22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
-        TextView hint=text("Активная модель JellyAI Sea 1.0. Старые профили сохранены в репозитории, но скрыты из приложения. Обычные текстовые ответы генерирует только локальная нейросеть Sea 1.0. Шаблонные резервные ответы отключены.",12,muted);
+        TextView heading=text(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"modelPickerTitle","Модели JellyAI"),22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
+        TextView hint=text("Можно устанавливать собственные ONNX-модели через JMOD. Для совместимости модель должна принимать input_ids, возвращать logits и использовать встроенный BPE-токенизатор JellyAI.",12,muted);
         LinearLayout.LayoutParams hintLp=new LinearLayout.LayoutParams(-1,-2);hintLp.topMargin=dp(5);hintLp.bottomMargin=dp(14);panel.addView(hint,hintLp);
         ScrollView listScroll=new ScrollView(this);LinearLayout list=column();list.setPadding(0,0,0,dp(4));
         AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
@@ -1387,6 +1427,67 @@ public class MainActivity extends Activity {
         }
         listScroll.addView(list);panel.addView(listScroll,new LinearLayout.LayoutParams(-1,0,1));
         dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*0.78f));}
+    }
+
+    private void showModePicker(){
+        palette();
+        ArrayList<String> ids=new ArrayList<>();ArrayList<String> names=new ArrayList<>();ArrayList<String> descriptions=new ArrayList<>();
+        ids.add("");names.add("Стандартный режим");descriptions.add("Обычная генерация без пользовательского профиля.");
+        JSONArray modes=JmodRuntime.availableModes(this);
+        for(int i=0;i<modes.length();i++){
+            JSONObject item=modes.optJSONObject(i);if(item==null)continue;
+            String id=item.optString("_modeId","");if(id.isEmpty())continue;
+            ids.add(id);names.add(JmodRuntime.modeDisplayName(this,id));
+            descriptions.add(item.optString("description","Пользовательский режим из JMOD"));
+        }
+        String current=getSharedPreferences("jelly_settings",0).getString("generation_mode","");
+        if(!ids.contains(current)){current="";getSharedPreferences("jelly_settings",0).edit().putString("generation_mode","").apply();}
+        LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(8));
+        TextView heading=text(JmodRuntime.text(JmodRuntime.activeUiLayout(this),"modePickerTitle","Режимы работы"),22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
+        TextView hint=text("Режимы могут задавать стиль ответа и лимит генерации. Защитные проверки приложения остаются включёнными для всех режимов.",12,muted);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(5);hp.bottomMargin=dp(12);panel.addView(hint,hp);
+        LinearLayout list=column();AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
+        for(int i=0;i<ids.size();i++){
+            final String id=ids.get(i),name=names.get(i),desc=descriptions.get(i);boolean active=id.equals(current);
+            LinearLayout row=column();row.setPadding(dp(14),dp(12),dp(14),dp(12));row.setBackground(shape(active?(light?0xffeee0d7:0xff493b35):surface,18));
+            TextView title=text(name,15,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(title);
+            TextView sub=text(desc,12,muted);LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(4);row.addView(sub,sl);
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(7);list.addView(row,rp);
+            row.setOnClickListener(v->{getSharedPreferences("jelly_settings",0).edit().putString("generation_mode",id).apply();dialog.dismiss();render();});
+        }
+        ScrollView sc=new ScrollView(this);sc.addView(list);panel.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*0.72f));}
+    }
+
+    private void showJmodAppearancePicker(boolean themePicker){
+        palette();
+        JSONArray items=themePicker?JmodRuntime.availableThemes(this):JmodRuntime.availableUiLayouts(this);
+        String title=themePicker?"Темы JMOD":"Интерфейсы JMOD";
+        String preference=themePicker?"active_jmod_theme":"active_jmod_ui";
+        ArrayList<String> ids=new ArrayList<>();ArrayList<String> names=new ArrayList<>();ArrayList<String> descriptions=new ArrayList<>();
+        ids.add("");names.add("По умолчанию");descriptions.add("Использовать встроенное оформление JellyAI.");
+        for(int i=0;i<items.length();i++){
+            JSONObject item=items.optJSONObject(i);if(item==null)continue;
+            String id=item.optString("_modId","")+":"+item.optString("_contributionId","");
+            if(id.equals(":"))continue;
+            ids.add(id);names.add(item.optString("_displayName",item.optString("name","Пользовательский вариант")));
+            descriptions.add(item.optString("description",themePicker?"Пользовательская цветовая палитра":"Пользовательские подписи и параметры интерфейса"));
+        }
+        String current=getSharedPreferences("jelly_settings",0).getString(preference,"");
+        LinearLayout panel=column();panel.setPadding(dp(18),dp(14),dp(18),dp(10));
+        TextView heading=text(title,22,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));panel.addView(heading);
+        ScrollView sc=new ScrollView(this);LinearLayout list=column();
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Закрыть",null).create();
+        for(int i=0;i<ids.size();i++){
+            final String id=ids.get(i),name=names.get(i),desc=descriptions.get(i);boolean active=id.equals(current);
+            LinearLayout row=column();row.setPadding(dp(14),dp(12),dp(14),dp(12));row.setBackground(shape(active?(light?0xffeee0d7:0xff493b35):surface,18));
+            TextView label=text(name+(active?"  ✓":""),15,textColor);label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));row.addView(label);
+            TextView detail=text(desc,12,muted);LinearLayout.LayoutParams dl=new LinearLayout.LayoutParams(-1,-2);dl.topMargin=dp(4);row.addView(detail,dl);
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(7);list.addView(row,rp);
+            row.setOnClickListener(v->{getSharedPreferences("jelly_settings",0).edit().putString(preference,id).apply();dialog.dismiss();render();});
+        }
+        sc.addView(list);panel.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*0.72f));}
     }
 
     private String russianLabel(String label){

@@ -23,7 +23,7 @@ public final class JmodPackageValidator {
     private static final Set<String> ROOT_KEYS = set("format","id","name","version",
             "description","minJellyVersion","contributions","files","permissions");
     private static final Set<String> CONTRIBUTION_TYPES = set(
-            "model_provider","onnx_model","theme","ui_layout");
+            "model_provider","onnx_model","theme","ui_layout","mode_profile");
     private static final Set<String> PERMISSIONS = set("network","local_model_storage");
 
     private JmodPackageValidator() {}
@@ -102,6 +102,34 @@ public final class JmodPackageValidator {
             String config = c.optString("config", "");
             if (!config.isEmpty() && !entries.containsKey(normalizePath(config)))
                 throw new IOException("Contribution config file missing: " + config);
+            if ("onnx_model".equals(type) || "model_provider".equals(type)) {
+                if (config.isEmpty()) throw new IOException("Model contribution requires a config file");
+                JSONObject model = new JSONObject(new String(entries.get(normalizePath(config)), StandardCharsets.UTF_8));
+                String modelFile = normalizePath(model.optString("modelFile", ""));
+                if (!modelFile.toLowerCase(Locale.ROOT).endsWith(".onnx")) throw new IOException("Model file must use the .onnx extension");
+                byte[] weights = entries.get(modelFile);
+                if (weights == null || weights.length < 1024 * 1024 || weights.length > 128L * 1024 * 1024)
+                    throw new IOException("Model weights must be a packaged ONNX file between 1 and 128 MiB");
+                int context = model.optInt("maxContext", 512);
+                int output = model.optInt("maxNewTokens", 384);
+                if (context < 16 || context > 512 || output < 16 || output > 384)
+                    throw new IOException("Model context/output limits are outside the supported range");
+                Iterator<String> modelKeys = model.keys();
+                Set<String> allowedModelKeys = set("modelFile","maxContext","maxNewTokens","description");
+                while (modelKeys.hasNext()) if (!allowedModelKeys.contains(modelKeys.next()))
+                    throw new IOException("Unknown model config field");
+            } else if ("mode_profile".equals(type)) {
+                if (config.isEmpty()) throw new IOException("Mode profile requires a config file");
+                JSONObject mode = new JSONObject(new String(entries.get(normalizePath(config)), StandardCharsets.UTF_8));
+                String style = mode.optString("style", "neutral");
+                int output = mode.optInt("maxNewTokens", 384);
+                if (!set("neutral","concise","creative","study","formal","code","brainstorm","direct","security_research").contains(style) || output < 16 || output > 384)
+                    throw new IOException("Mode profile settings exceed supported limits");
+                Iterator<String> modeKeys = mode.keys();
+                Set<String> allowedModeKeys = set("style","maxNewTokens","description");
+                while (modeKeys.hasNext()) if (!allowedModeKeys.contains(modeKeys.next()))
+                    throw new IOException("Unknown mode config field");
+            }
         }
 
         JSONArray files = m.optJSONArray("files");
@@ -117,6 +145,15 @@ public final class JmodPackageValidator {
             if (!expected.matches("[a-f0-9]{64}")) throw new IOException("Invalid SHA-256 for " + path);
             if (!expected.equals(sha256(data))) throw new IOException("SHA-256 mismatch: " + path);
             if (!declared.add(path)) throw new IOException("Duplicate file declaration: " + path);
+        }
+        for (int i = 0; i < contributions.length(); i++) {
+            JSONObject c = contributions.optJSONObject(i);
+            if (c == null) continue;
+            String type = c.optString("type", "");
+            if (!"onnx_model".equals(type) && !"model_provider".equals(type)) continue;
+            JSONObject model = new JSONObject(new String(entries.get(normalizePath(c.optString("config"))), StandardCharsets.UTF_8));
+            String modelFile = normalizePath(model.optString("modelFile", ""));
+            if (!declared.contains(modelFile)) throw new IOException("Model weights must have a SHA-256 file declaration: " + modelFile);
         }
 
         JSONArray permissions = m.optJSONArray("permissions");
