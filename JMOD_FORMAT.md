@@ -126,11 +126,11 @@ Colors accept `#RRGGBB` or `#AARRGGBB`.
   "welcomeTitleSizeSp": 27,
   "composerTextSizeSp": 16,
   "composerRadiusDp": 27,
-  "pagePaddingDp": 16
+  "pagePaddingDp": 16,\n  "messageBubbleRadiusDp": 20,\n  "messageTextSizeSp": 16,\n  "messageSpacingDp": 5,\n  "messagePaddingDp": 14
 }
 ```
 
-Supported text keys: `welcomeTitle`, `welcomeSubtitle`, `composerHint`, `settingsTitle`, `modelPickerTitle`, `modePickerTitle`, `modsTitle`. Supported numeric keys: `welcomeTitleSizeSp` (18–36), `composerTextSizeSp` (13–22), `composerRadiusDp` (12–36), `pagePaddingDp` (8–32). Unsupported keys are ignored by the UI.
+Supported text keys: `welcomeTitle`, `welcomeSubtitle`, `composerHint`, `settingsTitle`, `modelPickerTitle`, `modePickerTitle`, `modsTitle`. Supported numeric keys: `welcomeTitleSizeSp` (18–36), `composerTextSizeSp` (13–22), `composerRadiusDp` (12–36), `pagePaddingDp` (8–32), `messageBubbleRadiusDp` (8–32), `messageTextSizeSp` (13–22), `messageSpacingDp` (0–16), `messagePaddingDp` (8–24). Unsupported keys are ignored by the UI.
 
 ## Limits and safety
 
