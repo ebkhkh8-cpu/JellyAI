@@ -74,7 +74,7 @@ public final class JellySeaTransformerGenerator {
             ArrayList<Integer> output=new ArrayList<>();Random random=new Random();
             int limit="fast".equals(effort)?128:MAX_NEW;
             if(selectedConfig!=null)limit=Math.min(limit,selectedConfig.optInt("maxNewTokens",MAX_NEW));
-            limit=JmodRuntime.modeMaxNewTokens(context,modeId,limit);
+            limit=Math.min(limit,JmodRuntime.modeMaxNewTokens(context,modeId,limit));
             limit=Math.max(16,Math.min(MAX_NEW,limit));
             for(int step=0;step<limit;step++){
                 long[] input=new long[ids.size()];for(int i=0;i<input.length;i++)input[i]=ids.get(i);
