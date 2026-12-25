@@ -120,12 +120,12 @@ public final class JmodPackageValidator {
             } else if ("mode_profile".equals(type)) {
                 if (config.isEmpty()) throw new IOException("Mode profile requires a config file");
                 JSONObject mode = new JSONObject(new String(entries.get(normalizePath(config)), StandardCharsets.UTF_8));
-                String prefix = mode.optString("promptPrefix", "");
+                String style = mode.optString("style", "neutral");
                 int output = mode.optInt("maxNewTokens", 384);
-                if (prefix.length() > 600 || output < 16 || output > 384)
+                if (!set("neutral","concise","creative","study","formal","code","brainstorm").contains(style) || output < 16 || output > 384)
                     throw new IOException("Mode profile settings exceed supported limits");
                 Iterator<String> modeKeys = mode.keys();
-                Set<String> allowedModeKeys = set("promptPrefix","maxNewTokens","description");
+                Set<String> allowedModeKeys = set("style","maxNewTokens","description");
                 while (modeKeys.hasNext()) if (!allowedModeKeys.contains(modeKeys.next()))
                     throw new IOException("Unknown mode config field");
             }
