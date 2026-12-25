@@ -12,9 +12,16 @@ import java.util.*;
 public final class JellySeaTransformerGenerator {
     public interface ProgressListener { void onProgress(String status,String detail); }
     private final Context context;
+    private final String modelId;
+    private final String modeId;
     private volatile String lastError="Генерация ещё не запускалась.";
     private static final int MAX_CONTEXT=512, MAX_NEW=384;
-    public JellySeaTransformerGenerator(Context c){context=c.getApplicationContext();}
+    public JellySeaTransformerGenerator(Context c){this(c,"sea_transformer","");}
+    public JellySeaTransformerGenerator(Context c,String selectedModelId,String selectedModeId){
+        context=c.getApplicationContext();
+        modelId=selectedModelId==null||selectedModelId.isEmpty()?"sea_transformer":selectedModelId;
+        modeId=selectedModeId==null?"":selectedModeId;
+    }
     public String getLastError(){return lastError;}
     public String generate(String prompt){return generate(prompt,"medium","",null);}
     public String generateCode(String prompt){return generateCode(prompt,"",null);}
@@ -28,7 +35,14 @@ public final class JellySeaTransformerGenerator {
         OrtSession session=null;OrtSession.SessionOptions options=null;
         try{
             report(listener,"Загружаю Sea Transformer","Открываю локальную ONNX-модель и BPE-токенизатор.");
-            File model=copyAsset("models/jelly_sea.onnx","jelly_sea.onnx");
+            File model;
+            JSONObject selectedConfig=JmodRuntime.modelConfig(context,modelId);
+            if(!"sea_transformer".equals(modelId)){
+                model=JmodRuntime.modelFile(context,modelId);
+                if(model==null)throw new IOException("Выбранная JMOD-модель отключена, повреждена или не найдена.");
+            }else{
+                model=copyAsset("models/jelly_sea.onnx","jelly_sea.onnx");
+            }
             String tokenizerJson=readAsset("models/tokenizer.json");
             ByteLevelBpeTokenizer tokenizer=new ByteLevelBpeTokenizer(tokenizerJson);
             StringBuilder chat=new StringBuilder();
@@ -44,7 +58,8 @@ public final class JellySeaTransformerGenerator {
                     }
                 }
             }
-            String userPrompt=(code?"Режим: обсуждение программирования. Ты компактная модель. Не выдумывай несуществующие результаты. Если не знаешь ответ, честно скажи об этом и задай уточняющий вопрос. Запрос: ":"")+prompt.trim();
+            String modePrefix=JmodRuntime.modePromptPrefix(context,modeId);
+            String userPrompt=(modePrefix.isEmpty()?"":modePrefix+"\n")+(code?"Режим: обсуждение программирования. Ты компактная модель. Не выдумывай несуществующие результаты. Если не знаешь ответ, честно скажи об этом и задай уточняющий вопрос. Запрос: ":"")+prompt.trim();
             String prefix=chat.toString()+"<|user|> "+userPrompt+" <|end|>\n<|assistant|>";
             int[] encoded=tokenizer.encode(prefix);
             if(encoded.length==0){lastError="Токенизатор не смог обработать запрос.";return null;}
@@ -56,6 +71,9 @@ public final class JellySeaTransformerGenerator {
             session=env.createSession(model.getAbsolutePath(),options);
             ArrayList<Integer> output=new ArrayList<>();Random random=new Random();
             int limit="fast".equals(effort)?128:MAX_NEW;
+            if(selectedConfig!=null)limit=Math.min(limit,selectedConfig.optInt("maxNewTokens",MAX_NEW));
+            limit=JmodRuntime.modeMaxNewTokens(context,modeId,limit);
+            limit=Math.max(16,Math.min(MAX_NEW,limit));
             for(int step=0;step<limit;step++){
                 long[] input=new long[ids.size()];for(int i=0;i<input.length;i++)input[i]=ids.get(i);
                 float[][][] logits;
