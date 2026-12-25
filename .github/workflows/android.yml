@@ -3,6 +3,8 @@ name: Build JellyAI APK
 on:
   push:
     branches: [ "main", "master", "jmod-extensible-runtime" ]
+  pull_request:
+    branches: [ "sea-transformer-bpe-prototype" ]
   workflow_dispatch:
 
 permissions:
