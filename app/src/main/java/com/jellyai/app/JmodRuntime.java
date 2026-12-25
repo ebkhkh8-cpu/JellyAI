@@ -78,7 +78,7 @@ public final class JmodRuntime {
                 if (item != null && selected.equals(item.optString("_modId") + ":" + item.optString("_contributionId"))) return item;
             }
         }
-        return all.length() == 0 ? null : all.optJSONObject(0);
+        return null;
     }
     public static JSONArray availableModels(Context c) { return contributions(c, "onnx_model", "model_provider"); }
     public static JSONArray availableModes(Context c) { return contributions(c, "mode_profile"); }
