@@ -1209,7 +1209,7 @@ public class MainActivity extends Activity {
                     }
                     contributionSummary=summary.toString();
                 }catch(Exception notV2){manifest=SafeModManager.validate(file);JSONArray caps=manifest.optJSONArray("capabilities");contributionSummary="Legacy capabilities: "+(caps==null?"":caps.join(", "));}
-                addModCard(list,manifest.optString("name",file.getName()),"Пользовательский мод · v"+manifest.optString("version","?"),manifest.optString("description","")+"\n"+contributionSummary,"ПРОВЕРЕН · УСТАНОВЛЕН",false);count++;
+                addCommunityModCard(list,manifest.optString("name",file.getName()),"Пользовательский мод · v"+manifest.optString("version","?"),manifest.optString("description","")+"\n"+contributionSummary,manifest.optString("id",file.getName()));count++;
             }catch(Exception invalid){addModCard(list,file.getName(),"Мод не прошёл проверку",invalid.getMessage(),"ОТКЛОНЁН",false);}
         }}
         if(count==0){TextView empty=text("Пользовательских модов пока нет. Импортируй свой .jmod-файл.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
@@ -1233,6 +1233,26 @@ public class MainActivity extends Activity {
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(v->showPluginDetails(name,subtitle,description,state,system));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);parent.addView(card,cp);
+    }
+
+    private void addCommunityModCard(LinearLayout parent,String name,String subtitle,String description,String modId){
+        LinearLayout card=column();card.setPadding(dp(16),dp(13),dp(16),dp(13));card.setBackground(shape(surface,22));
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout labels=column();
+        TextView title=text(name,16,textColor);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        TextView sub=text(subtitle,12,muted);labels.addView(title);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);labels.addView(sub,sp);
+        head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+        CheckBox enabled=new CheckBox(this);enabled.setText("Включён");enabled.setTextSize(12);enabled.setTextColor(accent);
+        enabled.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+        enabled.setChecked(getSharedPreferences("jelly_settings",0).getBoolean("jmod_enabled_"+modId,true));
+        enabled.setOnCheckedChangeListener((button,checked)->{
+            getSharedPreferences("jelly_settings",0).edit().putBoolean("jmod_enabled_"+modId,checked).apply();
+            Toast.makeText(MainActivity.this,checked?"Мод включён":"Мод выключен",Toast.LENGTH_SHORT).show();
+        });
+        head.addView(enabled);card.addView(head);
+        TextView desc=text(description,12,muted);LinearLayout.LayoutParams dpv=new LinearLayout.LayoutParams(-1,-2);dpv.topMargin=dp(8);card.addView(desc,dpv);
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);parent.addView(card,cp);
     }
 
