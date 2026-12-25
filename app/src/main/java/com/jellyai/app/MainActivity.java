@@ -1164,7 +1164,7 @@ public class MainActivity extends Activity {
         TextView back=text("‹",32,muted);back.setGravity(Gravity.CENTER);top.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
         TextView heading=text("Плагины",24,textColor);heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=text("×",30,muted);close.setGravity(Gravity.CENTER);top.addView(close,new LinearLayout.LayoutParams(dp(44),dp(48)));root.addView(top);
-        TextView intro=text("Магазин расширений JellyAI Sea 1.0. Здесь показаны доступные плагины и требования для их работы.",13,muted);
+        TextView intro=text("Пользовательские моды JellyAI. Импортируй свой .jmod напрямую — магазин и публикация не нужны.",13,muted);
         intro.setPadding(dp(20),dp(2),dp(20),dp(14));root.addView(intro);
         ScrollView scroll=new ScrollView(this);LinearLayout list=column();list.setPadding(dp(20),dp(4),dp(20),dp(20));
         addModCard(list,"JellyAI Core","Системный компонент","Базовая инфраструктура приложения и безопасная загрузка плагинов.","СИСТЕМНЫЙ · ВСЕГДА ВКЛЮЧЁН",true);
@@ -1190,8 +1190,8 @@ public class MainActivity extends Activity {
             }
         }}
         if(count==0){TextView empty=text("Нет активных модов. Импортируй .jmod-файл с разрешёнными возможностями.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
-        addSettingsAction(list,"Установить плагин",".jmod · безопасный декларативный формат",()->pickModFile());
-        TextView note=text("Плагины не запускают произвольный код. Приложение принимает только известные возможности из белого списка; неизвестные разрешения, скрипты, команды оболочки и попытки менять системные ограничения отклоняются.",11,muted);
+        addSettingsAction(list,"＋ Добавить пользовательский мод","Импортировать архив .jmod",()->pickModFile());
+        TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаемые типы: ONNX-модели, API-провайдеры, темы и декларативный UI. Исполняемый код модов не запускается.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
         scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
@@ -1258,33 +1258,48 @@ public class MainActivity extends Activity {
 
     private void pickModFile(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain"});
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
         startActivityForResult(intent,PICK_MOD);
     }
 
     private void installMod(Uri uri){
         File target=null;
         try{
-            String name="extension.jmod";
-            android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
+            String name="community.jmod";
+            Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
             if(cursor!=null){try{if(cursor.moveToFirst())name=cursor.getString(0);}finally{cursor.close();}}
-            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".jmod")){
-                Toast.makeText(this,"Можно установить только безопасный .jmod-файл.",Toast.LENGTH_LONG).show();return;
-            }
+            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".jmod"))throw new IOException("Выбери файл с расширением .jmod");
             File dir=new File(getFilesDir(),"mods");if(!dir.exists()&&!dir.mkdirs())throw new IOException("Не удалось создать папку модов");
             String safe=name.replaceAll("[^A-Za-z0-9._-]","_");if(safe.length()>80)safe=safe.substring(safe.length()-80);
-            target=new File(dir,safe);int suffix=1;while(target.exists()){target=new File(dir,safe.replaceAll("\\.jmod$","")+"_"+(suffix++)+".jmod");}
+            target=new File(dir,safe);int suffix=1;while(target.exists())target=new File(dir,safe.replaceAll("\\.jmod$","")+"_"+(suffix++)+".jmod");
             try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(target)){
-                if(in==null)throw new IOException("Не удалось открыть файл");
-                byte[] buffer=new byte[4096];int n;long total=0;
-                while((n=in.read(buffer))!=-1){total+=n;if(total>256L*1024)throw new IOException("Мод превышает лимит 256 КБ");out.write(buffer,0,n);}
+                if(in==null)throw new IOException("Не удалось открыть файл");byte[] buffer=new byte[8192];int n;long total=0;
+                while((n=in.read(buffer))!=-1){total+=n;if(total>JmodPackageValidator.MAX_ARCHIVE_BYTES)throw new IOException("Архив превышает лимит 256 МБ");out.write(buffer,0,n);}
             }
-            JSONObject manifest=SafeModManager.validate(target);
-            Toast.makeText(this,"Мод проверен и активирован: "+manifest.optString("name"),Toast.LENGTH_LONG).show();showMods();
-        }catch(Exception e){
-            if(target!=null&&target.exists())target.delete();
-            Toast.makeText(this,"Мод отклонён: "+e.getMessage(),Toast.LENGTH_LONG).show();
-        }
+            try{
+                JmodPackageValidator.Result result=JmodPackageValidator.validate(target);JSONObject manifest=result.manifest;
+                File installRoot=new File(dir,manifest.getString("id"));File staging=new File(dir,manifest.getString("id")+".installing");
+                deleteRecursively(staging);if(!staging.mkdirs())throw new IOException("Не удалось создать временную папку установки");
+                for(Map.Entry<String,byte[]> entry:result.entries.entrySet()){
+                    if("manifest.json".equals(entry.getKey()))continue;File output=new File(staging,entry.getKey());File parent=output.getParentFile();
+                    if(parent!=null&&!parent.exists()&&!parent.mkdirs())throw new IOException("Не удалось создать каталог мода");
+                    try(FileOutputStream stream=new FileOutputStream(output)){stream.write(entry.getValue());}
+                }
+                try(FileOutputStream stream=new FileOutputStream(new File(staging,"manifest.json"))){stream.write(manifest.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+                deleteRecursively(installRoot);if(!staging.renameTo(installRoot))throw new IOException("Не удалось активировать установку");
+                Toast.makeText(this,"JMOD проверен и установлен: "+manifest.optString("name"),Toast.LENGTH_LONG).show();
+            }catch(Exception archiveError){
+                JSONObject legacy=SafeModManager.validate(target);
+                Toast.makeText(this,"Установлен старый JMOD v1: "+legacy.optString("name"),Toast.LENGTH_LONG).show();
+            }
+            showMods();
+        }catch(Exception e){if(target!=null&&target.exists())target.delete();Toast.makeText(this,"Мод отклонён: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
+    private void deleteRecursively(File file){
+        if(file==null||!file.exists())return;
+        if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteRecursively(child);}
+        if(!file.delete())throw new IllegalStateException("Не удалось удалить временный файл");
     }
 
     private void addPreferenceSpinner(LinearLayout parent,String title,String[] labels,String key,String[] values){
