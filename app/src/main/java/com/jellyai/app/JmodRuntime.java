@@ -12,8 +12,10 @@ import java.util.Comparator;
 /** Data-only JMOD runtime. Community packages never execute code. */
 public final class JmodRuntime {
     private JmodRuntime() {}
-    public static JSONObject activeTheme(Context c) { return activeContribution(c, "theme"); }
-    public static JSONObject activeUiLayout(Context c) { return activeContribution(c, "ui_layout"); }
+    public static JSONObject activeTheme(Context c) { return selectedContribution(c, "theme", "active_jmod_theme"); }
+    public static JSONObject activeUiLayout(Context c) { return selectedContribution(c, "ui_layout", "active_jmod_ui"); }
+    public static JSONArray availableThemes(Context c) { return contributions(c, "theme"); }
+    public static JSONArray availableUiLayouts(Context c) { return contributions(c, "ui_layout"); }
 
     private static boolean enabled(Context c, File mod) {
         return !mod.getName().endsWith(".installing") &&
@@ -67,8 +69,15 @@ public final class JmodRuntime {
             return file.getCanonicalPath().startsWith(base) ? file : null;
         } catch (Exception ignored) { return null; }
     }
-    private static JSONObject activeContribution(Context c, String type) {
+    private static JSONObject selectedContribution(Context c, String type, String preference) {
         JSONArray all = contributions(c, type);
+        String selected = c.getSharedPreferences("jelly_settings", 0).getString(preference, "");
+        if (!selected.isEmpty()) {
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject item = all.optJSONObject(i);
+                if (item != null && selected.equals(item.optString("_modId") + ":" + item.optString("_contributionId"))) return item;
+            }
+        }
         return all.length() == 0 ? null : all.optJSONObject(0);
     }
     public static JSONArray availableModels(Context c) { return contributions(c, "onnx_model", "model_provider"); }
@@ -104,8 +113,14 @@ public final class JmodRuntime {
     public static String modePromptPrefix(Context c, String modeId) {
         JSONObject mode = modeConfig(c, modeId);
         if (mode == null) return "";
-        String value = mode.optString("promptPrefix", "").trim();
-        return value.length() > 600 ? value.substring(0, 600) : value;
+        String style = mode.optString("style", "neutral");
+        if ("concise".equals(style)) return "Стиль ответа: кратко и по существу.";
+        if ("creative".equals(style)) return "Стиль ответа: творческий, предлагай оригинальные безопасные идеи.";
+        if ("study".equals(style)) return "Стиль ответа: учебный, объясняй последовательно и приводи понятные примеры.";
+        if ("formal".equals(style)) return "Стиль ответа: нейтральный деловой язык.";
+        if ("code".equals(style)) return "Стиль ответа: помогай с программированием, поясняй решения и ограничения.";
+        if ("brainstorm".equals(style)) return "Стиль ответа: предложи несколько разных безопасных вариантов и сравни их.";
+        return "";
     }
     public static int modeMaxNewTokens(Context c, String modeId, int fallback) {
         JSONObject mode = modeConfig(c, modeId);
@@ -116,6 +131,11 @@ public final class JmodRuntime {
     public static String modeDisplayName(Context c, String modeId) {
         JSONObject mode = modeConfig(c, modeId);
         return mode == null ? "Стандартный" : text(mode, "displayName", mode.optString("_displayName", "Режим JMOD"));
+    }
+    public static int integer(JSONObject config, String key, int fallback, int min, int max) {
+        if (config == null) return fallback;
+        int value = config.optInt(key, fallback);
+        return value < min || value > max ? fallback : value;
     }
     public static int color(JSONObject config, String key, int fallback) {
         if (config == null) return fallback;
