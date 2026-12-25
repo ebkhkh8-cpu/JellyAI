@@ -91,7 +91,7 @@ This is a local ONNX contract, not a general API adapter. Remote API keys and ar
 }
 ```
 
-Allowed styles: `neutral`, `concise`, `creative`, `study`, `formal`, `code`, `brainstorm`. These map to app-defined style instructions. Arbitrary prompt overrides are intentionally not supported. The app's safety checks remain active in every mode.
+Allowed styles: `neutral`, `concise`, `creative`, `study`, `formal`, `code`, `brainstorm`, `direct`, `security_research`. `direct` uses a plainspoken conversational tone without canned introductions; `security_research` supports defensive analysis, threat concepts, indicators, detection, logs, and safe lab simulations. These map to app-defined style instructions. Arbitrary prompt overrides are intentionally not supported. The app's safety checks remain active in every mode.
 
 ## Adding a theme
 
