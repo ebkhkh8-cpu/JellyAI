@@ -126,7 +126,11 @@ Colors accept `#RRGGBB` or `#AARRGGBB`.
   "welcomeTitleSizeSp": 27,
   "composerTextSizeSp": 16,
   "composerRadiusDp": 27,
-  "pagePaddingDp": 16,\n  "messageBubbleRadiusDp": 20,\n  "messageTextSizeSp": 16,\n  "messageSpacingDp": 5,\n  "messagePaddingDp": 14
+  "pagePaddingDp": 16,
+  "messageBubbleRadiusDp": 20,
+  "messageTextSizeSp": 16,
+  "messageSpacingDp": 5,
+  "messagePaddingDp": 14
 }
 ```
 
