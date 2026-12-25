@@ -1222,7 +1222,7 @@ public class MainActivity extends Activity {
         }}
         if(count==0){TextView empty=text("Пользовательских модов пока нет. Импортируй свой .jmod-файл.",13,muted);empty.setPadding(dp(12),dp(14),dp(12),dp(14));list.addView(empty);}
         addSettingsAction(list,"＋ Добавить пользовательский мод","Импортировать архив .jmod",()->pickModFile());
-        TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаемые типы: ONNX-модели, API-провайдеры, темы и декларативный UI. Исполняемый код модов не запускается.",11,muted);
+        TextView note=text("JMOD v2 — ZIP-архив с manifest.json. Поддерживаются ONNX-модели, локальные режимы, темы и UI-профили. Моды содержат только данные; исполняемый код не запускается.",11,muted);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2);np.topMargin=dp(12);list.addView(note,np);
         scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         AlertDialog dialog=new AlertDialog.Builder(this).create();dialog.setView(root);dialog.show();
