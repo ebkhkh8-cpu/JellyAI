@@ -49,8 +49,14 @@ jobs:
           python -m pip install --no-cache-dir datasets tokenizers onnx onnxruntime numpy
 
       - name: Prepare and filter Russian dialogue data
+        env:
+          HF_LIMIT: ${{ inputs.hf_limit }}
         run: |
-          python prepare_dataset.py --output dataset.jsonl --hf-limit "${{ inputs.hf_limit }}"
+          if ! [[ "$HF_LIMIT" =~ ^[1-9][0-9]{0,4}$ ]] || [ "$HF_LIMIT" -gt 20000 ]; then
+            echo "hf_limit must be an integer from 1 to 20000"
+            exit 1
+          fi
+          python prepare_dataset.py --output dataset.jsonl --hf-limit "$HF_LIMIT"
           python - <<'PY'
           import json
           from pathlib import Path
@@ -64,12 +70,23 @@ jobs:
         run: python tokenizer_train.py --dataset dataset.jsonl --output tokenizer.json --vocab-size 4096
 
       - name: Train Sea with held-out validation
+        env:
+          SEA_EPOCHS: ${{ inputs.epochs }}
+          SEA_BATCH_SIZE: ${{ inputs.batch_size }}
         run: |
+          if ! [[ "$SEA_EPOCHS" =~ ^[1-9][0-9]{0,2}$ ]] || [ "$SEA_EPOCHS" -gt 40 ]; then
+            echo "epochs must be an integer from 1 to 40"
+            exit 1
+          fi
+          if ! [[ "$SEA_BATCH_SIZE" =~ ^[1-9][0-9]?$ ]] || [ "$SEA_BATCH_SIZE" -gt 16 ]; then
+            echo "batch_size must be an integer from 1 to 16"
+            exit 1
+          fi
           python train_transformer.py \
             --dataset dataset.jsonl \
             --tokenizer tokenizer.json \
-            --epochs "${{ inputs.epochs }}" \
-            --batch-size "${{ inputs.batch_size }}" \
+            --epochs "$SEA_EPOCHS" \
+            --batch-size "$SEA_BATCH_SIZE" \
             --checkpoint checkpoint.pt \
             --best-checkpoint best_model.pt \
             --report training_report.json
