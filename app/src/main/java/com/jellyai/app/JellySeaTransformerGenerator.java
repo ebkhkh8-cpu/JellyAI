@@ -27,9 +27,15 @@ public final class JellySeaTransformerGenerator {
     public String generateCode(String prompt){return generateCode(prompt,"",null);}
     public String generateCode(String prompt,String history,ProgressListener listener){return run(prompt,true,"medium",history,listener);}
     public String generate(String prompt,String effort,String history,ProgressListener listener){return run(prompt,false,effort,history,listener);}
+    public String generateWithKnowledge(String prompt,String effort,String history,String knowledge,ProgressListener listener){
+        return run(prompt,false,effort,history,knowledge,listener);
+    }
 
     private void report(ProgressListener l,String s,String d){if(l!=null)l.onProgress(s,d);}
     private String run(String prompt,boolean code,String effort,String history,ProgressListener listener){
+        return run(prompt,code,effort,history,"",listener);
+    }
+    private String run(String prompt,boolean code,String effort,String history,String knowledge,ProgressListener listener){
         lastError="";
         if(prompt==null||prompt.trim().isEmpty()){lastError="Пустой запрос.";return null;}
         OrtSession session=null;OrtSession.SessionOptions options=null;
@@ -59,7 +65,8 @@ public final class JellySeaTransformerGenerator {
                 }
             }
             String modePrefix=JmodRuntime.modePromptPrefix(context,modeId);
-            String userPrompt=(modePrefix.isEmpty()?"":modePrefix+"\n")+(code?"Режим: обсуждение программирования. Ты компактная модель. Не выдумывай несуществующие результаты. Если не знаешь ответ, честно скажи об этом и задай уточняющий вопрос. Запрос: ":"")+prompt.trim();
+            String knowledgePrefix=(knowledge==null||knowledge.trim().isEmpty())?"":"Справочные фрагменты из локального кэша Wikipedia. Используй их только если они прямо относятся к вопросу. Если ответа в них нет, не выдумывай факт.\n"+knowledge.trim()+"\n\n";
+            String userPrompt=(modePrefix.isEmpty()?"":modePrefix+"\n")+knowledgePrefix+(code?"Режим: обсуждение программирования. Ты компактная модель. Не выдумывай несуществующие результаты. Если не знаешь ответ, честно скажи об этом и задай уточняющий вопрос. Запрос: ":"")+prompt.trim();
             String prefix=chat.toString()+"<|user|> "+userPrompt+" <|end|>\n<|assistant|>";
             int contextLimit=selectedConfig==null?MAX_CONTEXT:selectedConfig.optInt("maxContext",MAX_CONTEXT);
             contextLimit=Math.max(16,Math.min(MAX_CONTEXT,contextLimit));
