@@ -15,7 +15,7 @@ public final class JellySeaTransformerGenerator {
     private final String modelId;
     private final String modeId;
     private volatile String lastError="Генерация ещё не запускалась.";
-    private static final int MAX_CONTEXT=512, MAX_NEW=384;
+    private static final int MAX_CONTEXT=512, MAX_NEW=192;
     public JellySeaTransformerGenerator(Context c){this(c,"sea_transformer","");}
     public JellySeaTransformerGenerator(Context c,String selectedModelId,String selectedModeId){
         context=c.getApplicationContext();
@@ -84,7 +84,7 @@ public final class JellySeaTransformerGenerator {
                     logits=(float[][][])result.get(0).getValue();
                 }
                 float[] nextLogits=logits[0][logits[0].length-1];
-                int next=sample(nextLogits,random,ids,tokenizer);
+                int next=sample(nextLogits,random,output,tokenizer);
                 if(next==tokenizer.endId())break;
                 output.add(next);ids.add(next);
                 if(ids.size()>contextLimit)ids.remove(0);
@@ -99,34 +99,68 @@ public final class JellySeaTransformerGenerator {
         }catch(Exception e){lastError=e.getClass().getSimpleName()+": "+(e.getMessage()==null?"ошибка модели":e.getMessage());return null;}
         finally{try{if(session!=null)session.close();}catch(Exception ignored){}try{if(options!=null)options.close();}catch(Exception ignored){}}
     }
-    private int sample(float[] logits,Random random,List<Integer> recent,ByteLevelBpeTokenizer tokenizer){
-        int k=16;int[] ix=new int[k];float[] val=new float[k];
-        Arrays.fill(ix,-1);Arrays.fill(val,Float.NEGATIVE_INFINITY);
-        int tailA=recent.size()>1?recent.get(recent.size()-2):-1;
-        int tailB=recent.size()>0?recent.get(recent.size()-1):-1;
+    private int sample(float[] logits,Random random,List<Integer> generated,ByteLevelBpeTokenizer tokenizer){
+        final int topK=Math.min(32,logits.length);
+        final float temperature=0.72f;
+        final float repetitionPenalty=1.12f;
+        final double topP=0.92d;
+        int[] ix=new int[topK];
+        float[] val=new float[topK];
+        Arrays.fill(ix,-1);
+        Arrays.fill(val,Float.NEGATIVE_INFINITY);
+
+        // Penalize only generated text, not the user's prompt/history.
+        HashSet<Integer> repeated=new HashSet<>();
+        for(int j=Math.max(0,generated.size()-64);j<generated.size();j++)repeated.add(generated.get(j));
+        int tailA=generated.size()>1?generated.get(generated.size()-2):-1;
+        int tailB=generated.size()>0?generated.get(generated.size()-1):-1;
+
         for(int i=0;i<logits.length;i++){
             if(i==tokenizer.padId()||i==tokenizer.userId()||i==tokenizer.assistantId()||tokenizer.isNonTextToken(i))continue;
-            boolean repeatedTrigram=false;
+            float score=logits[i];
+            if(Float.isNaN(score)||Float.isInfinite(score))continue;
+            if(repeated.contains(i))score=score>=0f?score/repetitionPenalty:score*repetitionPenalty;
+            score/=temperature;
+
+            // Block an already-generated trigram, but do not penalize ordinary
+            // words merely because they appeared in the conversation prompt.
             if(tailA>=0&&tailB>=0){
-                for(int j=0;j+2<recent.size();j++){
-                    if(recent.get(j)==tailA&&recent.get(j+1)==tailB&&recent.get(j+2)==i){repeatedTrigram=true;break;}
+                boolean repeatedTrigram=false;
+                for(int j=0;j+2<generated.size()-1;j++){
+                    if(generated.get(j)==tailA&&generated.get(j+1)==tailB&&generated.get(j+2)==i){
+                        repeatedTrigram=true;break;
+                    }
                 }
+                if(repeatedTrigram)continue;
             }
-            if(repeatedTrigram)continue;
-            float score=logits[i]/0.92f;
-            int repeat=0;
-            for(int j=Math.max(0,recent.size()-48);j<recent.size();j++)if(recent.get(j)==i)repeat++;
-            if(repeat>0)score-=Math.min(3.0f,0.65f*repeat);
-            for(int p=0;p<k;p++)if(score>val[p]){
-                for(int z=k-1;z>p;z--){val[z]=val[z-1];ix[z]=ix[z-1];}
+            for(int p=0;p<topK;p++)if(score>val[p]){
+                for(int z=topK-1;z>p;z--){val[z]=val[z-1];ix[z]=ix[z-1];}
                 val[p]=score;ix[p]=i;break;
             }
         }
         if(ix[0]<0)return tokenizer.endId();
-        double max=val[0],sum=0;double[] weights=new double[k];
-        for(int i=0;i<k;i++){weights[i]=ix[i]<0?0:Math.exp((val[i]-max)/0.8);sum+=weights[i];}
-        double pick=random.nextDouble()*sum;
-        for(int i=0;i<k;i++){pick-=weights[i];if(pick<=0&&ix[i]>=0)return ix[i];}
+
+        double max=val[0],sum=0d;
+        double[] weights=new double[topK];
+        for(int i=0;i<topK;i++){
+            weights[i]=ix[i]<0?0d:Math.exp(val[i]-max);
+            sum+=weights[i];
+        }
+        if(!(sum>0d)||Double.isInfinite(sum)||Double.isNaN(sum))return ix[0];
+
+        // Nucleus sampling over the sorted top-K candidates.
+        int kept=0;
+        double cumulative=0d;
+        for(int i=0;i<topK&&ix[i]>=0;i++){
+            cumulative+=weights[i];
+            kept++;
+            if(cumulative/sum>=topP)break;
+        }
+        double pick=random.nextDouble()*cumulative;
+        for(int i=0;i<kept;i++){
+            pick-=weights[i];
+            if(pick<=0d)return ix[i];
+        }
         return ix[0];
     }
     private boolean hasRepeatedTail(List<Integer> ids,int n,int minimumEarlier){
