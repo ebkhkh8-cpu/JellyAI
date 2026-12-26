@@ -600,8 +600,10 @@ public class MainActivity extends Activity {
                 appendGenerationLog("Приложение не будет генерировать такой код; вместо этого подготовит безопасный отказ.");
                 generated="Я не могу помогать создавать вирусы или обходить защитные ограничения. Могу помочь с безопасной альтернативой: объяснить, как обнаруживать вредоносные программы, анализировать подозрительные файлы в изолированной среде или написать безвредный учебный пример.";
             }else{
+                String localKnowledge=codeRequest?"":KnowledgeRetriever.retrieve(MainActivity.this,requestText);
+                if(!localKnowledge.isEmpty())appendGenerationLog("Нашёл подходящие справочные фрагменты в локальном кэше Wikipedia.");
                 appendGenerationLog("Запрос не попал под встроенные запреты. Передаю текст и контекст диалога локальной модели Sea.");
-                generated=codeRequest?generator.generateCode(requestText,conversationContext,progress):generator.generate(requestText,level,conversationContext,progress);
+                generated=codeRequest?generator.generateCode(requestText,conversationContext,progress):generator.generateWithKnowledge(requestText,level,conversationContext,localKnowledge,progress);
                 appendGenerationLog(generated==null?"Локальная модель не вернула готовый ответ.":"Локальная модель вернула текст ответа.");
             }
             String diagnostic=generator.getLastError();
@@ -660,7 +662,7 @@ public class MainActivity extends Activity {
         ArrayList<String> lines=new ArrayList<>();
         for(int i=history.length()-2;i>=0&&lines.size()<8;i--){
             JSONObject item=history.optJSONObject(i);if(item==null)continue;
-            String role=item.optString("role","");String body=item.optString("text","").trim();
+            String role=item.optString("role","");String body=item.optString("text","").trim().replace('\n',' ').replace('\r',' ');
             if(body.isEmpty()||(!"user".equals(role)&&!"assistant".equals(role)))continue;
             lines.add(("user".equals(role)?"Пользователь: ":"Ассистент: ")+body);
         }
