@@ -1,4 +1,5 @@
 import argparse
+import copy
 import json
 import math
 import random
@@ -77,6 +78,35 @@ def make_batch(rows, batch_size, context, pad_id, device):
 
 
 @torch.no_grad()
+def evaluate(model, rows, batch_size, tokenizer, device, batches):
+    if not rows:
+        raise RuntimeError("Validation split is empty")
+    model.eval()
+    state = random.getstate()
+    random.seed(20261226)
+    losses = []
+    try:
+        for _ in range(max(1, batches)):
+            inputs, labels = make_batch(
+                rows, min(batch_size, max(1, len(rows))), model.context_length,
+                tokenizer.token_to_id("<|pad|>"), device
+            )
+            logits = model(inputs)
+            loss = torch.nn.functional.cross_entropy(
+                logits.reshape(-1, tokenizer.get_vocab_size()),
+                labels.reshape(-1),
+                ignore_index=-100
+            )
+            if not torch.isfinite(loss):
+                raise RuntimeError("Validation produced a non-finite loss")
+            losses.append(float(loss.item()))
+    finally:
+        random.setstate(state)
+        model.train()
+    return sum(losses) / len(losses)
+
+
+@torch.no_grad()
 def generate(model, tokenizer, history, device, max_new=80):
     model.eval()
     prompt = "\n".join(
@@ -103,12 +133,17 @@ def main():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--resume", default="")
     parser.add_argument("--checkpoint", default="checkpoint.pt")
+    parser.add_argument("--best-checkpoint", default="best_model.pt")
+    parser.add_argument("--report", default="training_report.json")
+    parser.add_argument("--validation-fraction", type=float, default=0.08)
     parser.add_argument("--max-steps", type=int, default=0,
                         help="Optional cap for smoke tests; 0 means no cap")
     args = parser.parse_args()
 
     if args.epochs < 1 or args.batch_size < 1:
         raise ValueError("epochs and batch-size must be positive")
+    if not 0.05 <= args.validation_fraction <= 0.30:
+        raise ValueError("validation-fraction must be between 0.05 and 0.30")
 
     random.seed(2026)
     torch.manual_seed(2026)
@@ -118,16 +153,26 @@ def main():
 
     tokenizer = Tokenizer.from_file(args.tokenizer)
     rows = encode_rows(args.dataset, tokenizer)
+    if len(rows) < 20:
+        raise RuntimeError(f"Only {len(rows)} usable dialogues; at least 20 are required for a meaningful validation split")
+    random.shuffle(rows)
+    validation_count = max(1, min(len(rows) - 1, int(len(rows) * args.validation_fraction)))
+    validation_rows = rows[:validation_count]
+    train_rows = rows[validation_count:]
+    print(f"Train dialogues: {len(train_rows)} | validation dialogues: {len(validation_rows)}", flush=True)
     model = build_model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4, weight_decay=0.01)
 
-    steps_per_epoch = max(1, math.ceil(len(rows) / args.batch_size))
+    steps_per_epoch = max(1, math.ceil(len(train_rows) / args.batch_size))
     planned_steps = steps_per_epoch * args.epochs
     if args.max_steps:
         planned_steps = min(planned_steps, args.max_steps)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, planned_steps))
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     start_epoch = 0
+    best_val_loss = float("inf")
+    best_checkpoint_path = Path(args.best_checkpoint)
+    metric_history = []
 
     if args.resume:
         checkpoint_path = Path(args.resume)
@@ -140,6 +185,10 @@ def main():
         if "scheduler" in checkpoint:
             scheduler.load_state_dict(checkpoint["scheduler"])
         start_epoch = int(checkpoint.get("epoch", 0))
+        best_val_loss = float(checkpoint.get("best_val_loss", float("inf")))
+        if best_checkpoint_path.is_file():
+            previous_best = torch.load(best_checkpoint_path, map_location="cpu", weights_only=False)
+            best_val_loss = min(best_val_loss, float(previous_best.get("validation_loss", float("inf"))))
         scheduler.T_max = max(scheduler.T_max, scheduler.last_epoch + planned_steps)
         print(f"Resumed from epoch {start_epoch}", flush=True)
 
@@ -147,12 +196,14 @@ def main():
     stop = False
     for epoch in range(start_epoch, start_epoch + args.epochs):
         model.train()
+        epoch_loss_total = 0.0
+        epoch_steps = 0
         for step in range(steps_per_epoch):
             if args.max_steps and global_step >= args.max_steps:
                 stop = True
                 break
             inputs, labels = make_batch(
-                rows, args.batch_size, model.context_length,
+                train_rows, args.batch_size, model.context_length,
                 tokenizer.token_to_id("<|pad|>"), device
             )
             optimizer.zero_grad(set_to_none=True)
@@ -176,12 +227,43 @@ def main():
             scaler.update()
             scheduler.step()
             global_step += 1
+            epoch_steps += 1
+            epoch_loss_total += float(loss.item())
             if global_step % 10 == 0 or step + 1 == steps_per_epoch:
                 print(
                     f"epoch {epoch + 1} step {step + 1}/{steps_per_epoch} "
                     f"global_step={global_step} loss={loss.item():.4f}",
                     flush=True
                 )
+
+        validation_loss = evaluate(
+            model, validation_rows, args.batch_size, tokenizer, device,
+            max(2, min(16, math.ceil(len(validation_rows) / args.batch_size)))
+        )
+        mean_train_loss = epoch_loss_total / max(1, epoch_steps)
+        metric_history.append({
+            "epoch": epoch + 1,
+            "train_loss": mean_train_loss,
+            "validation_loss": validation_loss,
+            "validation_perplexity": math.exp(min(validation_loss, 20.0))
+        })
+        print(
+            f"epoch {epoch + 1}: train_loss={mean_train_loss:.4f} "
+            f"validation_loss={validation_loss:.4f} "
+            f"validation_perplexity={math.exp(min(validation_loss, 20.0)):.2f}",
+            flush=True
+        )
+        if validation_loss < best_val_loss:
+            best_val_loss = validation_loss
+            torch.save({
+                "model": copy.deepcopy(model.state_dict()),
+                "parameters": parameter_count(model),
+                "vocab_size": tokenizer.get_vocab_size(),
+                "context_length": model.context_length,
+                "epoch": epoch + 1,
+                "validation_loss": best_val_loss
+            }, best_checkpoint_path)
+            print("New best validation checkpoint:", best_checkpoint_path, flush=True)
 
         torch.save({
             "model": model.state_dict(),
@@ -192,10 +274,30 @@ def main():
             "parameters": parameter_count(model),
             "vocab_size": tokenizer.get_vocab_size(),
             "context_length": model.context_length,
+            "best_val_loss": best_val_loss,
         }, args.checkpoint)
         print("Checkpoint saved:", args.checkpoint, flush=True)
         if stop:
             break
+
+    if best_checkpoint_path.is_file():
+        best = torch.load(best_checkpoint_path, map_location=device, weights_only=False)
+        model.load_state_dict(best["model"])
+        print(f"Loaded best checkpoint from epoch {best.get('epoch')} with validation loss {best.get('validation_loss'):.4f}", flush=True)
+
+    report = {
+        "parameters": parameter_count(model),
+        "vocab_size": tokenizer.get_vocab_size(),
+        "context_length": model.context_length,
+        "train_dialogues": len(train_rows),
+        "validation_dialogues": len(validation_rows),
+        "best_validation_loss": best_val_loss,
+        "best_validation_perplexity": math.exp(min(best_val_loss, 20.0)),
+        "epochs_requested": args.epochs,
+        "metrics": metric_history
+    }
+    Path(args.report).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Training report saved:", args.report, flush=True)
 
     history = [
         {"role": "user", "content": "Привет"},
