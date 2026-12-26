@@ -1,27 +1,86 @@
-import argparse,json
+import argparse
+import json
 from pathlib import Path
-from tokenizers import Tokenizer,models,trainers,pre_tokenizers,decoders,normalizers,AddedToken
-SPECIAL=["<|pad|>","<|unk|>","<|user|>","<|assistant|>","<|end|>"]
-def train_tokenizer(texts,output,vocab_size=4096):
- t=Tokenizer(models.BPE(unk_token="<|unk|>"));t.normalizer=normalizers.NFKC()
- t.pre_tokenizer=pre_tokenizers.ByteLevel(add_prefix_space=False);t.decoder=decoders.ByteLevel()
- trainer=trainers.BpeTrainer(vocab_size=vocab_size,min_frequency=1,special_tokens=SPECIAL,initial_alphabet=pre_tokenizers.ByteLevel.alphabet())
- t.train_from_iterator(texts,trainer=trainer,length=len(texts))
- if t.get_vocab_size()<vocab_size:
-  words="привет спасибо пожалуйста сегодня завтра проект приложение телефон компьютер программа задача вопрос ответ понятно объяснить пример идея ошибка проверка работа помощь хорошо отлично можно нужно почему как что где когда потому результат история разговор дружба настроение обучение модель нейросеть данные текст слово русский язык простой сложный быстрый надёжный новый старый красивый полезный интересный".split()
-  scaffold=[f"{a} {b} {c} {d}" for a in words for b in words for c in words[:12] for d in words[:4]]
-  t=Tokenizer(models.BPE(unk_token="<|unk|>"));t.normalizer=normalizers.NFKC();t.pre_tokenizer=pre_tokenizers.ByteLevel(add_prefix_space=False);t.decoder=decoders.ByteLevel()
-  t.train_from_iterator(list(texts)+scaffold,trainer=trainers.BpeTrainer(vocab_size=vocab_size,min_frequency=1,special_tokens=SPECIAL,initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
- if t.get_vocab_size()<vocab_size:
-  missing=vocab_size-t.get_vocab_size()
-  t.add_tokens([AddedToken(f"<|unused_{i:04d}|>",special=True) for i in range(missing)])
- if t.get_vocab_size()!=vocab_size: raise RuntimeError(f"Expected vocab {vocab_size}, got {t.get_vocab_size()}")
- for token in SPECIAL:
-  if t.token_to_id(token) is None: raise RuntimeError("Missing "+token)
- t.save(str(output));return t
+
+from tokenizers import Tokenizer, models, trainers, pre_tokenizers, decoders, normalizers, AddedToken
+
+SPECIAL = ["<|pad|>", "<|unk|>", "<|user|>", "<|assistant|>", "<|end|>"]
+
+
+def train_tokenizer(texts, output, vocab_size=4096):
+    if vocab_size < 300:
+        raise ValueError("vocab_size must be at least 300 for the ByteLevel alphabet")
+
+    # Train only on real dialogue text. Synthetic phrase scaffolding made the
+    # vocabulary look full while teaching merges that do not occur naturally.
+    tokenizer = Tokenizer(models.BPE(unk_token="<|unk|>"))
+    tokenizer.normalizer = normalizers.NFKC()
+    tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tokenizer.decoder = decoders.ByteLevel()
+
+    trainer = trainers.BpeTrainer(
+        vocab_size=vocab_size,
+        min_frequency=1,
+        special_tokens=SPECIAL,
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+        show_progress=True,
+    )
+    tokenizer.train_from_iterator(texts, trainer=trainer, length=len(texts))
+
+    # Small corpora may not contain enough distinct merges to reach the
+    # requested size. Pad unused IDs rather than inventing synthetic training
+    # sentences; the model and Android runtime still share an exact vocab size.
+    current_size = tokenizer.get_vocab_size()
+    if current_size < vocab_size:
+        missing = vocab_size - current_size
+        tokenizer.add_tokens([
+            AddedToken(f"<|unused_{i:04d}|>", special=True)
+            for i in range(missing)
+        ])
+
+    actual_size = tokenizer.get_vocab_size()
+    if actual_size != vocab_size:
+        raise RuntimeError(
+            f"Expected vocabulary size {vocab_size}, got {actual_size}"
+        )
+
+    for token in SPECIAL:
+        if tokenizer.token_to_id(token) is None:
+            raise RuntimeError(f"Missing required special token: {token}")
+
+    tokenizer.save(str(output))
+    return tokenizer
+
+
 def main():
- p=argparse.ArgumentParser();p.add_argument("--dataset",default="dataset.jsonl");p.add_argument("--output",default="tokenizer.json");p.add_argument("--vocab-size",type=int,default=4096);a=p.parse_args()
- rows=[json.loads(x) for x in Path(a.dataset).read_text(encoding="utf-8").splitlines() if x.strip()]
- t=train_tokenizer([r["text"] for r in rows],a.output,a.vocab_size)
- print("BPE saved",t.get_vocab_size(),{x:t.token_to_id(x) for x in SPECIAL},flush=True)
-if __name__=="__main__":main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", default="dataset.jsonl")
+    parser.add_argument("--output", default="tokenizer.json")
+    parser.add_argument("--vocab-size", type=int, default=4096)
+    args = parser.parse_args()
+
+    dataset_path = Path(args.dataset)
+    if not dataset_path.is_file():
+        raise FileNotFoundError(f"Dataset not found: {dataset_path}")
+
+    rows = [
+        json.loads(line)
+        for line in dataset_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    texts = [str(row.get("text", "")).strip() for row in rows]
+    texts = [value for value in texts if value]
+    if not texts:
+        raise RuntimeError("Dataset has no non-empty text fields")
+
+    tokenizer = train_tokenizer(texts, args.output, args.vocab_size)
+    print(
+        "BPE saved",
+        tokenizer.get_vocab_size(),
+        {token: tokenizer.token_to_id(token) for token in SPECIAL},
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()
