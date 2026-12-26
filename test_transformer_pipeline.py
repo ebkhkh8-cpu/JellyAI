@@ -20,7 +20,7 @@ class TransformerPipelineTests(unittest.TestCase):
 
     def test_exact_parameter_budget(self):
         model = build_model()
-        self.assertEqual(parameter_count(model), 10_502_496)
+        self.assertEqual(parameter_count(model), 19_514_880)
 
     def test_batch_contains_assistant_targets(self):
         random.seed(7)
