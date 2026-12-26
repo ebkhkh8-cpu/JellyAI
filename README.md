@@ -2,6 +2,14 @@
 
 JellyAI is an Android app plus a research lab for training original AI models from random initialization.
 
+## Android text chat
+
+The Android chat uses a separate offline text model: a 19.51M-parameter decoder-only Transformer with a 4,096-token ByteLevel BPE tokenizer. Its ONNX weights and matching tokenizer are packaged in the APK. The text model is distinct from the image/video research prototypes described below.
+
+To retrain the text model and build an APK with the newly trained weights, run the GitHub Actions workflow **JellyAI Sea retrain and APK (main)** on `main`. That workflow holds out validation dialogues, selects the best validation checkpoint, exports ONNX, and runs prompt-level shape/finite-logit checks before packaging. See [training/SEA-TRAINING.md](training/SEA-TRAINING.md).
+
+The model starts from random weights and remains experimental; successful export or lower loss is not proof of reliable answers. The Android runtime also retrieves relevant excerpts from its cached Russian Wikipedia summaries for factual questions.
+
 ## New: paint the canvas progressively
 
 The new primary image path is an autoregressive canvas painter:
