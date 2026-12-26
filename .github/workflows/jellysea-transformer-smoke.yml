@@ -3,7 +3,7 @@ name: JellySea Transformer smoke test
 on:
   push:
     branches:
-      - sea-transformer-bpe-prototype
+      - main
     paths:
       - "model_transformer.py"
       - "train_transformer.py"
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: sea-transformer-bpe-prototype
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
