@@ -46,7 +46,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
-          python -m pip install --no-cache-dir datasets tokenizers onnx onnxruntime numpy
+          python -m pip install --no-cache-dir datasets "tokenizers==0.21.4" onnx onnxruntime numpy
 
       - name: Prepare and filter Russian dialogue data
         env:
