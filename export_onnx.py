@@ -14,7 +14,7 @@ def main():
   if actual!=expected_id: raise RuntimeError(f"Special token {token} has id {actual}, expected {expected_id}")
  torch.onnx.export(Wrapper(m),torch.ones((1,12),dtype=torch.long),a.output,input_names=["input_ids"],output_names=["logits"],dynamic_axes={"input_ids":{0:"batch",1:"sequence"},"logits":{0:"batch",1:"sequence"}},opset_version=17,dynamo=False)
  sess=ort.InferenceSession(a.output,providers=["CPUExecutionProvider"])
- prompts=["<|user|> Привет! <|end|>\\n<|assistant|>","<|user|> Почему небо голубое? <|end|>\\n<|assistant|>","<|user|> Объясни, что такое нейронная сеть. <|end|>\\n<|assistant|>"]
+ prompts=["<|user|> Привет! <|end|>\n<|assistant|>","<|user|> Почему небо голубое? <|end|>\n<|assistant|>","<|user|> Объясни, что такое нейронная сеть. <|end|>\n<|assistant|>"]
  for prompt in prompts:
   ids=tok.encode(prompt).ids[-m.context_length:]
   arr=torch.tensor([ids],dtype=torch.long).numpy()
