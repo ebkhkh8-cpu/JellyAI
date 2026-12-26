@@ -101,9 +101,17 @@ final class ByteLevelBpeTokenizer {
     }
 
     private void encodePlain(String text,List<Integer> out){
-        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+");
+        // Match the GPT-2/ByteLevel pre-tokenizer used by the Rust tokenizer.
+        // The previous simplified pattern split Cyrillic, punctuation and digit runs
+        // differently, producing different BPE IDs for the same text.
+        String ws="[\\p{Z}\\t\\n\\u000B\\f\\r\\u0085]";
+        String nonWs="[^\\p{Z}\\t\\n\\u000B\\f\\r\\u0085]";
+        Pattern pattern=Pattern.compile("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\p{Z}\\t\\n\\u000B\\f\\r\\u0085\\p{L}\\p{N}]+[\\r\\n]*|"+ws+"*[\\r\\n]+|"+ws+"+(?!"+nonWs+")|"+ws+"+");
         Matcher matcher=pattern.matcher(text);
+        int cursor=0;
         while(matcher.find()){
+            if(matcher.start()!=cursor)throw new IllegalStateException("ByteLevel pre-tokenizer could not cover input at "+cursor);
+            cursor=matcher.end();
             byte[] bytes=matcher.group().getBytes(StandardCharsets.UTF_8);
             ArrayList<String> pieces=new ArrayList<>();
             for(byte value:bytes)pieces.add(new String(Character.toChars(byteToCodepoint.get(value&255))));
@@ -118,6 +126,7 @@ final class ByteLevelBpeTokenizer {
             }
             for(String piece:pieces){Integer id=vocab.get(piece);if(id==null)throw new IllegalStateException("ByteLevel token missing from vocabulary: "+piece);out.add(id);}
         }
+        if(cursor!=text.length())throw new IllegalStateException("ByteLevel pre-tokenizer left trailing input at "+cursor);
     }
 
     String decode(List<Integer> ids){
